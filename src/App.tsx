@@ -1,0 +1,44 @@
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import Layout from "./components/Layout";
+import Dashboard from "./pages/Dashboard";
+import Usuarios from "./pages/Usuarios";
+import Departamentos from "./pages/Departamentos";
+import Inquilinos from "./pages/Inquilinos";
+import Contratos from "./pages/Contratos";
+import Pagos from "./pages/Pagos";
+import Reportes from "./pages/Reportes";
+import Login from "./pages/Login";
+import PrivateRoute from "./components/PrivateRoute";
+import { Toaster } from "react-hot-toast";
+
+function App() {
+  return (
+     <>
+      <Toaster position="top-right" />
+      <BrowserRouter>
+      <Routes>
+        {/* Ruta pública */}
+        <Route path="/login" element={<Login />} />
+
+        {/* Rutas protegidas */}
+        <Route element={<PrivateRoute />}>
+        <Route path="/" element={<Layout />}>
+          <Route path="dashboard" element={<Dashboard />} />
+          <Route path="usuarios" element={<Usuarios />} />
+          <Route path="departamentos" element={<Departamentos />} />
+          <Route path="/inquilinos" element={<Inquilinos />} />
+          <Route path="/contratos" element={<Contratos />} />
+          <Route path="/pagos" element={<Pagos />} />
+          <Route path="/reportes" element={<Reportes />} />
+        </Route>
+        </Route>
+      </Routes>
+    </BrowserRouter>
+    </>
+
+
+   
+  );
+}
+
+export default App;
