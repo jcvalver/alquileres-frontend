@@ -19,6 +19,12 @@ interface EstadoPago {
   nombre: string;
 }
 
+interface TipoPago {
+  id: number;
+  nombre: string;
+  contrato_id?: number | null;
+}
+
 interface Pago {
   id: number;
   periodo: string;
@@ -29,6 +35,8 @@ interface Pago {
   estado_id: number; //in
   estados_pago?: { id: number; nombre: string }; //out
   notas?: string;
+  tipo_pago_id?: number;
+  tipos_pago?: { id: number; nombre: string };
 }
 
 interface ContratoPagos {
@@ -51,6 +59,12 @@ export default function PagosPorContrato() {
     [key: number]: Partial<Pago>;
   }>({});
   const [estados, setEstados] = useState<EstadoPago[]>([]);
+
+  const [tipos, setTipos] = useState<TipoPago[]>([]);
+  // active tipo tab por contrato: 'all' | tipoId
+  const [activeTipoTab, setActiveTipoTab] = useState<
+    { [contratoId: number]: number | "all" }
+  >({});
 
   const API_URL = "http://localhost:4000";
 
@@ -112,13 +126,20 @@ export default function PagosPorContrato() {
       .catch(console.error);
   }, []);
 
+   // 🔹 Cargar tipos de pago (puede filtrar por contrato en backend; aquí traemos todos)
+  useEffect(() => {
+    fetch(`${API_URL}/api/tiposPago`)
+      .then((res) => res.json())
+      .then((list: TipoPago[]) => setTipos(list || []))
+      .catch(console.error);
+  }, []);
+
   // 🔹 Agregar nuevo pago
   const handleAgregarPago = async (contratoId: number) => {
     const pago = nuevoPago[contratoId];
     pago.monto_esperado = 1000;
-    
     if (!pago?.periodo || !pago?.monto_pagado || !pago?.fecha_pago) {
-      alert("Completa al menos periodo, monto pagado o fecha de pago");
+      alert("Completa al menos periodo, monto o fecha de pago");
       return;
     }
 
@@ -135,6 +156,7 @@ export default function PagosPorContrato() {
           metodo: pago.metodo || "efectivo",
           estado_id: pago.estado_id || 1,
           notas: pago.notas || "",
+          tipo_pago_id: pago.tipo_pago_id ?? null,
         }),
       });
 
@@ -142,6 +164,7 @@ export default function PagosPorContrato() {
 
       const pagoCreado = await res.json();
       const estadoCreado = estados.find((e) => e.id === pagoCreado.estado_id);
+      const tipoCreado = tipos.find((t) => t.id === pagoCreado.tipo_pago_id);
 
       // ✅ Agregar pago al contrato correspondiente
       setData((prev) =>
@@ -156,6 +179,7 @@ export default function PagosPorContrato() {
                     estados_pago: estadoCreado
                       ? { id: estadoCreado.id, nombre: estadoCreado.nombre }
                       : { id: 1, nombre: "Pendiente" },
+                      tipos_pago: tipoCreado ? { id: tipoCreado.id, nombre: tipoCreado.nombre } : undefined,
                   },
                 ],
               }
@@ -201,6 +225,7 @@ export default function PagosPorContrato() {
       metodo: pagoOriginal.metodo,
       estado_id: pagoOriginal.estado_id ?? pagoOriginal.estados_pago?.id ?? 1,
       notas: pagoOriginal.notas ?? "",
+      tipo_pago_id: pagoOriginal.tipo_pago_id ?? pagoOriginal.tipos_pago?.id ?? null,
       // sobrescribir con los campos editados
       ...cambios,
     };
@@ -214,6 +239,9 @@ export default function PagosPorContrato() {
     }
     if (payload.estado_id !== undefined) {
       payload.estado_id = Number(payload.estado_id);
+    }
+    if (payload.tipo_pago_id !== undefined) {
+      payload.tipo_pago_id = payload.tipo_pago_id === null ? null : Number(payload.tipo_pago_id);
     }
 
     try {
@@ -234,6 +262,8 @@ export default function PagosPorContrato() {
         (e) => e.id === actualizado.estado_id
       );
 
+       const tipoActualizado = tipos.find((t) => t.id === actualizado.tipo_pago_id);
+
       // Actualizar estado local (merge actualizado)
       setData((prev) =>
         prev.map((c) =>
@@ -252,6 +282,10 @@ export default function PagosPorContrato() {
                               nombre: estadoActualizado.nombre,
                             }
                           : p.estados_pago,
+                           tipo_pago_id: actualizado.tipo_pago_id,
+                        tipos_pago: tipoActualizado
+                          ? { id: tipoActualizado.id, nombre: tipoActualizado.nombre }
+                          : p.tipos_pago,
                       }
                     : p
                 ),
@@ -312,6 +346,36 @@ export default function PagosPorContrato() {
       <div className="space-y-3">
         {data.map((contrato) => {
           const isOpen = openAccordion === String(contrato.contrato_id);
+          const contratoId = contrato.contrato_id;
+
+          // tipos aplicables a este contrato (si tipos tienen contrato_id nullable)
+          // Priorizar los tipos esperados: alquiler, mantenimiento, luz
+          const expectedOrder = ["alquiler", "mantenimiento", "luz"];
+          const availableForContrato = tipos.filter(
+            (t) => !t.contrato_id || t.contrato_id === contratoId
+          );
+
+          const tiposForContrato = [
+            // tomar en el orden esperado si existen
+            ...expectedOrder
+              .map((name) =>
+                availableForContrato.find((t) => t.nombre.toLowerCase() === name)
+              )
+              .filter(Boolean) as TipoPago[],
+            // luego agregar el resto que no estén en la lista esperada
+            ...availableForContrato.filter(
+              (t) => !expectedOrder.includes(t.nombre.toLowerCase())
+            ),
+          ];
+
+          const activeTipo = activeTipoTab[contratoId] ?? "all";
+
+          // Filtrar pagos por tipo seleccionado
+          const pagosFiltrados = contrato.pagos.filter((p) =>
+            activeTipo === "all"
+              ? true
+              : (p.tipo_pago_id ?? p.tipos_pago?.id) === activeTipo
+          );
 
           return (
             <div
@@ -357,186 +421,218 @@ export default function PagosPorContrato() {
                   >
                     <div className="p-4">
                       {/* 🔹 Formulario para nuevo pago */}
-                      <div className="sticky top-0 z-20 bg-white border-b p-3 flex justify-between items-center rounded-t-md shadow-md">
-                        <h3 className="font-semibold text-gray-700">
-                          Agregar nuevo pago
-                        </h3>
-
-                        <div className="flex gap-2 flex-wrap">
-                          <DatePicker
-                            selected={
-                              parseISOToLocalDate(
-                                nuevoPago[contrato.contrato_id]?.periodo as
-                                  | string
-                                  | undefined
-                              )
-                            }
-                            onChange={(date) => {
-                              if (!date) return;
-                              // Normalizar al primer dia del mes en local
-                              const localDate = new Date(
-                                date.getFullYear(),
-                                date.getMonth(),
-                                1
-                              );
-                              const periodoISO = formatDateToISO(localDate);
-
-                              setNuevoPago((prev) => ({
-                                ...prev,
-                                [contrato.contrato_id]: {
-                                  ...prev[contrato.contrato_id],
-                                  periodo: periodoISO,
-                                },
-                              }));
-                            }}
-                            dateFormat="MMMM yyyy"
-                            showMonthYearPicker
-                            locale={es}
-                            placeholderText="Periodo"
-                            className="border rounded-md px-2 py-1 relative w-[180px]"
-                          />
-
-                          <Input
-                            type="date"
-                            placeholder="Fecha de Pago"
-                            className="w-30"
-                            value={
-                              nuevoPago[contrato.contrato_id]?.fecha_pago || ""
-                            }
-                            onChange={(e) =>
-                              setNuevoPago((prev) => ({
-                                ...prev,
-                                [contrato.contrato_id]: {
-                                  ...prev[contrato.contrato_id],
-                                  fecha_pago: e.target.value,
-                                },
-                              }))
-                            }
-                          />
-
-                          <Input
-                            type="number"
-                            placeholder="Monto pagado"
-                            className="w-30"
-                            value={
-                              nuevoPago[contrato.contrato_id]?.monto_pagado ||
-                              ""
-                            }
-                            onChange={(e) =>
-                              setNuevoPago((prev) => ({
-                                ...prev,
-                                [contrato.contrato_id]: {
-                                  ...prev[contrato.contrato_id],
-                                  monto_pagado: parseFloat(e.target.value),
-                                },
-                              }))
-                            }
-                          />
-                          <div className="relative w-[180px]">
-                            <Select
-                              value={
-                                nuevoPago[contrato.contrato_id]?.estado_id
-                                  ? String(
-                                      nuevoPago[contrato.contrato_id]?.estado_id
-                                    )
-                                  : ""
+                     <div className="sticky top-0 z-20 bg-white border-b p-3 flex flex-col gap-3 rounded-t-md shadow-md">
+                        <div className="flex justify-between items-center">
+                          <h3 className="font-semibold text-gray-700">
+                            Agregar nuevo pago
+                          </h3>
+                          <div className="flex gap-2 items-center">
+                            <DatePicker
+                              selected={
+                                parseISOToLocalDate(
+                                  nuevoPago[contratoId]?.periodo as
+                                    | string
+                                    | undefined
+                                )
                               }
-                              onValueChange={(value) =>
+                              onChange={(date) => {
+                                if (!date) return;
+                                // Normalizar al primer dia del mes en local
+                                const localDate = new Date(
+                                  date.getFullYear(),
+                                  date.getMonth(),
+                                  1
+                                );
+                                const periodoISO = formatDateToISO(localDate);
+
                                 setNuevoPago((prev) => ({
                                   ...prev,
-                                  [contrato.contrato_id]: {
-                                    ...prev[contrato.contrato_id],
-                                    estado_id: value
-                                      ? parseInt(value)
-                                      : undefined,
+                                  [contratoId]: {
+                                    ...prev[contratoId],
+                                    periodo: periodoISO,
+                                  },
+                                }));
+                              }}
+                              dateFormat="MMMM yyyy"
+                              showMonthYearPicker
+                              locale={es}
+                              placeholderText="Periodo"
+                              className="border rounded-md px-2 py-1 relative w-[180px]"
+                            />
+
+                            <Input
+                              type="date"
+                              placeholder="Fecha de Pago"
+                              className="w-30"
+                              value={nuevoPago[contratoId]?.fecha_pago || ""}
+                              onChange={(e) =>
+                                setNuevoPago((prev) => ({
+                                  ...prev,
+                                  [contratoId]: {
+                                    ...prev[contratoId],
+                                    fecha_pago: e.target.value,
                                   },
                                 }))
                               }
+                            />
+
+                            <Input
+                              type="number"
+                              placeholder="Monto"
+                              className="w-30"
+                              value={nuevoPago[contratoId]?.monto_pagado || ""}
+                              onChange={(e) =>
+                                setNuevoPago((prev) => ({
+                                  ...prev,
+                                  [contratoId]: {
+                                    ...prev[contratoId],
+                                    monto_pagado: parseFloat(e.target.value),
+                                  },
+                                }))
+                              }
+                            />
+
+                            <div className="relative w-[180px]">
+                              <Select
+                                value={
+                                  nuevoPago[contratoId]?.estado_id
+                                    ? String(nuevoPago[contratoId]?.estado_id)
+                                    : ""
+                                }
+                                onValueChange={(value) =>
+                                  setNuevoPago((prev) => ({
+                                    ...prev,
+                                    [contratoId]: {
+                                      ...prev[contratoId],
+                                      estado_id: value ? parseInt(value) : undefined,
+                                    },
+                                  }))
+                                }
+                              >
+                                <SelectTrigger
+                                  className={cn(
+                                    "w-full border rounded-md text-sm font-medium transition-all duration-300 pr-6",
+                                    nuevoPago[contratoId]?.estado_id
+                                      ? getEstadoColor(
+                                          estados.find(
+                                            (e) =>
+                                              e.id ===
+                                              nuevoPago[contratoId]?.estado_id
+                                          )?.nombre || ""
+                                        )
+                                      : "border-gray-300 text-gray-400"
+                                  )}
+                                >
+                                  <SelectValue placeholder="Estado" />
+                                </SelectTrigger>
+
+                                <SelectContent>
+                                  {estados.map((estado) => (
+                                    <SelectItem
+                                      key={estado.id}
+                                      value={String(estado.id)}
+                                      className={cn(
+                                        "cursor-pointer",
+                                        getEstadoColor(estado.nombre)
+                                      )}
+                                    >
+                                      {estado.nombre}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            <div className="relative w-[180px]">
+                              <Select
+                                value={
+                                  nuevoPago[contratoId]?.tipo_pago_id
+                                    ? String(nuevoPago[contratoId]?.tipo_pago_id)
+                                    : ""
+                                }
+                                onValueChange={(value) =>
+                                  setNuevoPago((prev) => ({
+                                    ...prev,
+                                    [contratoId]: {
+                                      ...prev[contratoId],
+                                      tipo_pago_id: value ? parseInt(value) : undefined,
+                                    },
+                                  }))
+                                }
+                              >
+                                <SelectTrigger className="w-full border rounded-md text-sm font-medium transition-all duration-300 pr-6">
+                                  <SelectValue placeholder="Tipo de pago" />
+                                </SelectTrigger>
+
+                                <SelectContent>
+                                  {tiposForContrato.map((tipo) => (
+                                    <SelectItem key={tipo.id} value={String(tipo.id)}>
+                                      {tipo.nombre}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            <Button
+                              onClick={() => handleAgregarPago(contratoId)}
+                              className="bg-primary text-white"
                             >
-                              <SelectTrigger
-                                className={cn(
-                                  "w-full border rounded-md text-sm font-medium transition-all duration-300 pr-6",
-                                  nuevoPago[contrato.contrato_id]?.estado_id
-                                    ? getEstadoColor(
-                                        estados.find(
-                                          (e) =>
-                                            e.id ===
-                                            nuevoPago[contrato.contrato_id]
-                                              ?.estado_id
-                                        )?.nombre || ""
-                                      )
-                                    : "border-gray-300 text-gray-400"
-                                )}
-                              >
-                                <SelectValue placeholder="Seleccionar estado" />
-                              </SelectTrigger>
-
-                              <SelectContent>
-                                {estados.map((estado) => (
-                                  <SelectItem
-                                    key={estado.id}
-                                    value={String(estado.id)}
-                                    className={cn(
-                                      "cursor-pointer",
-                                      getEstadoColor(estado.nombre)
-                                    )}
-                                  >
-                                    {estado.nombre}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-
-                            {/* Botón X fuera del SelectTrigger */}
-                            {nuevoPago[contrato.contrato_id]?.estado_id && (
-                              <button
-                                type="button"
-                                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 transition-colors"
-                                title="Limpiar estado"
-                                onClick={(e) => {
-                                  e.stopPropagation(); // ✅ evita que se abra el select
-                                  e.preventDefault();
-                                  setNuevoPago((prev) => {
-                                    const copy = { ...prev };
-                                    const form = {
-                                      ...(copy[contrato.contrato_id] || {}),
-                                    };
-                                    delete form.estado_id;
-                                    copy[contrato.contrato_id] = { ...form };
-                                    return copy;
-                                  });
-                                }}
-                              >
-                                <XCircle className="w-4 h-4" />
-                              </button>
-                            )}
+                              ➕ Agregar
+                            </Button>
                           </div>
+                        </div>
 
-                          <Button
+                        {/* Tabs de tipos por contrato */}
+                        <div className="flex gap-2 items-center mt-1">
+                          <button
                             onClick={() =>
-                              handleAgregarPago(contrato.contrato_id)
+                              setActiveTipoTab((prev) => ({ ...prev, [contratoId]: "all" }))
                             }
-                            className="bg-primary text-white"
+                            className={cn(
+                              "px-3 py-1 rounded-md text-sm",
+                              activeTipo === "all"
+                                ? "bg-primary/10 text-primary font-semibold"
+                                : "bg-gray-100 text-gray-700"
+                            )}
                           >
-                            ➕ Agregar
-                          </Button>
+                            Todos
+                          </button>
+
+                          {tiposForContrato.map((t) => (
+                            <button
+                              key={t.id}
+                              onClick={() =>
+                                setActiveTipoTab((prev) => ({ ...prev, [contratoId]: t.id }))
+                              }
+                              className={cn(
+                                "px-3 py-1 rounded-md text-sm",
+                                activeTipo === t.id
+                                  ? "bg-primary/10 text-primary font-semibold"
+                                  : "bg-gray-100 text-gray-700"
+                              )}
+                            >
+                              {t.nombre}
+                            </button>
+                          ))}
                         </div>
                       </div>
 
                       {/* 🔹 Tabla de pagos */}
-                      <div className="overflow-x-auto max-h-[400px] overflow-y-auto border rounded-b-md relative mt-3">
+                     <div className="overflow-x-auto max-h-[400px] overflow-y-auto border rounded-b-md relative mt-3">
                         <table className="w-full text-sm text-left border-collapse">
                           <thead className="bg-gray-100 sticky top-0 z-10 shadow-sm">
                             <tr>
                               <th className="p-2 border-b">Periodo</th>
                               <th className="p-2 border-b">Fecha de Pago</th>
-                              <th className="p-2 border-b">Monto Pagado</th>
+                              <th className="p-2 border-b">Monto</th>
+                              <th className="p-2 border-b">Tipo</th>
                               <th className="p-2 border-b">Estado</th>
                               <th className="p-2 border-b">Acciones</th>
                             </tr>
                           </thead>
                           <tbody>
-                            {contrato.pagos.map((p) => {
+                            {pagosFiltrados.map((p) => {
                               const cambios = editandoPago[p.id] || {};
                               const tieneCambios =
                                 Object.keys(cambios).length > 0;
@@ -614,9 +710,57 @@ export default function PagosPorContrato() {
                                     />
                                   </td>
 
+                                  {/* Tipo editable */}
+                                  <td className="p-2">
+                                    {(() => {
+                                      const tipoPagoSeleccionadoId =
+                                        editandoPago[p.id]?.tipo_pago_id ??
+                                        p.tipos_pago?.id;
+
+                                      const tipoPagoSeleccionado = tiposForContrato.find(
+                                        (e) => e.id === tipoPagoSeleccionadoId
+                                      );
+
+                                      return (
+                                        <Select
+                                          value={String(tipoPagoSeleccionadoId)}
+                                          onValueChange={(value) =>
+                                            setEditandoPago((prev) => ({
+                                              ...prev,
+                                              [p.id]: {
+                                                ...prev[p.id],
+                                                tipo_pago_id: parseInt(value),
+                                              },
+                                            }))
+                                          }
+                                        >
+                                          <SelectTrigger
+                                            className={cn(
+                                              "w-[180px] border rounded-md text-sm font-medium transition-all duration-300",
+                                            )}
+                                          >
+                                            <SelectValue placeholder="Seleccionar tipo">
+                                              {tipoPagoSeleccionado?.nombre || "Seleccionar tipo"}
+                                            </SelectValue>
+                                          </SelectTrigger>
+
+                                          <SelectContent>
+                                            {tiposForContrato.map((tipo) => (
+                                              <SelectItem
+                                                key={tipo.id}
+                                                value={String(tipo.id)}                                               
+                                              >
+                                                {tipo.nombre}
+                                              </SelectItem>
+                                            ))}
+                                          </SelectContent>
+                                        </Select>
+                                      );
+                                    })()}                                    
+                                  </td>
+
                                   {/* 🔹 Estado editable */}
                                   <td className="p-2">
-                                    {/* Obtener estado actual (el seleccionado o el original) */}
                                     {(() => {
                                       const estadoSeleccionadoId =
                                         editandoPago[p.id]?.estado_id ??
@@ -647,7 +791,7 @@ export default function PagosPorContrato() {
                                               )
                                             )}
                                           >
-                                            <SelectValue placeholder="Seleccionar estado">
+                                            <SelectValue placeholder="Estado">
                                               {estadoSeleccionado?.nombre ||
                                                 "Seleccionar"}
                                             </SelectValue>
