@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { motion, AnimatePresence } from "framer-motion";
@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from "../components/ui/select";
 import { cn } from "../lib/utils"; // utilidad de shadcn para combinar clases
-import { XCircle } from "lucide-react";
+import { XCircle, Home, Wrench, Zap, DollarSign } from "lucide-react";
 import DatePicker from "react-datepicker";
 import { es } from "date-fns/locale";
 
@@ -67,6 +67,25 @@ export default function PagosPorContrato() {
   >({});
 
   const API_URL = "http://localhost:4000";
+
+  // Modal para nuevo pago
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalContratoId, setModalContratoId] = useState<number | null>(null);
+  const [modalTipos, setModalTipos] = useState<TipoPago[]>([]);
+  const [modalForm, setModalForm] = useState<Partial<Pago>>({});
+  const modalRef = useRef<HTMLDivElement | null>(null);
+
+  // Esc to close and autofocus first field when modal opens
+  useEffect(() => {
+    if (!modalOpen) return;
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeModal();
+    };
+
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [modalOpen]);
 
   // Helpers para evitar shift de zona horaria al parsear YYYY-MM-DD
   const parseISOToLocalDate = (raw?: string | null): Date | null => {
@@ -135,10 +154,12 @@ export default function PagosPorContrato() {
   }, []);
 
   // 🔹 Agregar nuevo pago
-  const handleAgregarPago = async (contratoId: number) => {
-    const pago = nuevoPago[contratoId];
-    pago.monto_esperado = 1000;
-    if (!pago?.periodo || !pago?.monto_pagado || !pago?.fecha_pago) {
+  const handleAgregarPago = async (contratoId: number, form?: Partial<Pago>) => {
+    const pago = form ?? nuevoPago[contratoId];
+    // establecer un monto esperado por defecto si no viene
+    pago.monto_esperado = pago.monto_esperado ?? 1000;
+
+    if (!pago?.periodo || pago.monto_pagado === undefined || !pago?.fecha_pago) {
       alert("Completa al menos periodo, monto o fecha de pago");
       return;
     }
@@ -179,7 +200,9 @@ export default function PagosPorContrato() {
                     estados_pago: estadoCreado
                       ? { id: estadoCreado.id, nombre: estadoCreado.nombre }
                       : { id: 1, nombre: "Pendiente" },
-                      tipos_pago: tipoCreado ? { id: tipoCreado.id, nombre: tipoCreado.nombre } : undefined,
+                    tipos_pago: tipoCreado
+                      ? { id: tipoCreado.id, nombre: tipoCreado.nombre }
+                      : undefined,
                   },
                 ],
               }
@@ -189,10 +212,31 @@ export default function PagosPorContrato() {
 
       // ✅ Limpiar solo el formulario de ese contrato
       setNuevoPago((prev) => ({ ...prev, [contratoId]: {} }));
+
+      // cerrar modal si estaba abierto
+      setModalOpen(false);
+      setModalContratoId(null);
+      setModalForm({});
     } catch (error: any) {
       console.error("Error en handleAgregarPago:", error);
       alert("Error al agregar el pago: " + (error.message || "desconocido"));
     }
+  };
+
+  const openModalForContrato = (contratoId: number) => {
+    const availableForContrato = tipos.filter(
+      (t) => !t.contrato_id || t.contrato_id === contratoId
+    );
+    setModalTipos(availableForContrato);
+    setModalForm(nuevoPago[contratoId] ?? {});
+    setModalContratoId(contratoId);
+    setModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setModalOpen(false);
+    setModalContratoId(null);
+    setModalForm({});
   };
 
   // 🔹 Editar pago existente (MEJORA: merge original + cambios)
@@ -421,200 +465,88 @@ export default function PagosPorContrato() {
                   >
                     <div className="p-4">
                       {/* 🔹 Formulario para nuevo pago */}
-                     <div className="sticky top-0 z-20 bg-white border-b p-3 flex flex-col gap-3 rounded-t-md shadow-md">
-                        <div className="flex justify-between items-center">
-                          <h3 className="font-semibold text-gray-700">
-                            Agregar nuevo pago
-                          </h3>
-                          <div className="flex gap-2 items-center">
-                            <DatePicker
-                              selected={
-                                parseISOToLocalDate(
-                                  nuevoPago[contratoId]?.periodo as
-                                    | string
-                                    | undefined
-                                )
-                              }
-                              onChange={(date) => {
-                                if (!date) return;
-                                // Normalizar al primer dia del mes en local
-                                const localDate = new Date(
-                                  date.getFullYear(),
-                                  date.getMonth(),
-                                  1
-                                );
-                                const periodoISO = formatDateToISO(localDate);
-
-                                setNuevoPago((prev) => ({
-                                  ...prev,
-                                  [contratoId]: {
-                                    ...prev[contratoId],
-                                    periodo: periodoISO,
-                                  },
-                                }));
-                              }}
-                              dateFormat="MMMM yyyy"
-                              showMonthYearPicker
-                              locale={es}
-                              placeholderText="Periodo"
-                              className="border rounded-md px-2 py-1 relative w-[180px]"
-                            />
-
-                            <Input
-                              type="date"
-                              placeholder="Fecha de Pago"
-                              className="w-30"
-                              value={nuevoPago[contratoId]?.fecha_pago || ""}
-                              onChange={(e) =>
-                                setNuevoPago((prev) => ({
-                                  ...prev,
-                                  [contratoId]: {
-                                    ...prev[contratoId],
-                                    fecha_pago: e.target.value,
-                                  },
-                                }))
-                              }
-                            />
-
-                            <Input
-                              type="number"
-                              placeholder="Monto"
-                              className="w-30"
-                              value={nuevoPago[contratoId]?.monto_pagado || ""}
-                              onChange={(e) =>
-                                setNuevoPago((prev) => ({
-                                  ...prev,
-                                  [contratoId]: {
-                                    ...prev[contratoId],
-                                    monto_pagado: parseFloat(e.target.value),
-                                  },
-                                }))
-                              }
-                            />
-
-                            <div className="relative w-[180px]">
-                              <Select
-                                value={
-                                  nuevoPago[contratoId]?.estado_id
-                                    ? String(nuevoPago[contratoId]?.estado_id)
-                                    : ""
-                                }
-                                onValueChange={(value) =>
-                                  setNuevoPago((prev) => ({
-                                    ...prev,
-                                    [contratoId]: {
-                                      ...prev[contratoId],
-                                      estado_id: value ? parseInt(value) : undefined,
-                                    },
-                                  }))
-                                }
-                              >
-                                <SelectTrigger
+                      <div className="sticky top-0 z-20 bg-white border-b p-3 flex items-center justify-between gap-3 rounded-t-md shadow-md">
+                        {/* Tabs a la izquierda */}
+                        <div className="flex-1 min-w-0">
+                          <div
+                            role="tablist"
+                            aria-label={`Tipos de pago contrato ${contratoId}`}
+                            className="flex gap-2 items-center overflow-x-auto flex-nowrap pb-1 -mx-3 px-3"
+                          >
+                            {/* Tab 'Todos' con contador */}
+                            {(() => {
+                              const total = contrato.pagos.length;
+                              const active = activeTipo === "all";
+                              return (
+                                <button
+                                  role="tab"
+                                  aria-selected={active}
+                                  onClick={() =>
+                                    setActiveTipoTab((prev) => ({ ...prev, [contratoId]: "all" }))
+                                  }
                                   className={cn(
-                                    "w-full border rounded-md text-sm font-medium transition-all duration-300 pr-6",
-                                    nuevoPago[contratoId]?.estado_id
-                                      ? getEstadoColor(
-                                          estados.find(
-                                            (e) =>
-                                              e.id ===
-                                              nuevoPago[contratoId]?.estado_id
-                                          )?.nombre || ""
-                                        )
-                                      : "border-gray-300 text-gray-400"
+                                    "flex items-center gap-2 min-w-[96px] px-3 py-1 rounded-full text-sm transition-shadow duration-150",
+                                    active ? "bg-primary/10 text-primary shadow" : "bg-white text-gray-700 border"
                                   )}
                                 >
-                                  <SelectValue placeholder="Estado" />
-                                </SelectTrigger>
+                                  <DollarSign className={cn("w-4 h-4", active ? "text-primary" : "text-gray-400")} />
+                                  <span className="font-medium">Todos</span>
+                                  <span className="inline-flex items-center justify-center bg-gray-100 text-gray-700 text-xs rounded-full px-2 py-0.5">
+                                    {total}
+                                  </span>
+                                </button>
+                              );
+                            })()}
 
-                                <SelectContent>
-                                  {estados.map((estado) => (
-                                    <SelectItem
-                                      key={estado.id}
-                                      value={String(estado.id)}
-                                      className={cn(
-                                        "cursor-pointer",
-                                        getEstadoColor(estado.nombre)
-                                      )}
-                                    >
-                                      {estado.nombre}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
+                            {tiposForContrato.map((t) => {
+                              const count = contrato.pagos.filter(
+                                (p) => (p.tipo_pago_id ?? p.tipos_pago?.id) === t.id
+                              ).length;
+                              const active = activeTipo === t.id;
 
-                            <div className="relative w-[180px]">
-                              <Select
-                                value={
-                                  nuevoPago[contratoId]?.tipo_pago_id
-                                    ? String(nuevoPago[contratoId]?.tipo_pago_id)
-                                    : ""
-                                }
-                                onValueChange={(value) =>
-                                  setNuevoPago((prev) => ({
-                                    ...prev,
-                                    [contratoId]: {
-                                      ...prev[contratoId],
-                                      tipo_pago_id: value ? parseInt(value) : undefined,
-                                    },
-                                  }))
-                                }
-                              >
-                                <SelectTrigger className="w-full border rounded-md text-sm font-medium transition-all duration-300 pr-6">
-                                  <SelectValue placeholder="Tipo de pago" />
-                                </SelectTrigger>
+                              // seleccionar icono según nombre
+                              const icon = (() => {
+                                const name = t.nombre.toLowerCase();
+                                if (name.includes("alquiler") || name.includes("renta")) return Home;
+                                if (name.includes("mantenimiento") || name.includes("manto") || name.includes("mant")) return Wrench;
+                                if (name.includes("luz") || name.includes("electric")) return Zap;
+                                return Home;
+                              })();
 
-                                <SelectContent>
-                                  {tiposForContrato.map((tipo) => (
-                                    <SelectItem key={tipo.id} value={String(tipo.id)}>
-                                      {tipo.nombre}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
+                              const Icon = icon as any;
 
-                            <Button
-                              onClick={() => handleAgregarPago(contratoId)}
-                              className="bg-primary text-white"
-                            >
-                              ➕ Agregar
-                            </Button>
+                              return (
+                                <button
+                                  key={t.id}
+                                  role="tab"
+                                  aria-selected={active}
+                                  onClick={() =>
+                                    setActiveTipoTab((prev) => ({ ...prev, [contratoId]: t.id }))
+                                  }
+                                  className={cn(
+                                    "flex items-center gap-2 min-w-[96px] px-3 py-1 rounded-full text-sm transition-shadow duration-150",
+                                    active ? "bg-primary/10 text-primary shadow" : "bg-white text-gray-700 border"
+                                  )}
+                                >
+                                  <Icon className={cn("w-4 h-4", active ? "text-primary" : "text-gray-400")} />
+                                  <span className="capitalize">{t.nombre}</span>
+                                  <span className="inline-flex items-center justify-center bg-gray-100 text-gray-700 text-xs rounded-full px-2 py-0.5">
+                                    {count}
+                                  </span>
+                                </button>
+                              );
+                            })}
                           </div>
                         </div>
 
-                        {/* Tabs de tipos por contrato */}
-                        <div className="flex gap-2 items-center mt-1">
-                          <button
-                            onClick={() =>
-                              setActiveTipoTab((prev) => ({ ...prev, [contratoId]: "all" }))
-                            }
-                            className={cn(
-                              "px-3 py-1 rounded-md text-sm",
-                              activeTipo === "all"
-                                ? "bg-primary/10 text-primary font-semibold"
-                                : "bg-gray-100 text-gray-700"
-                            )}
+                        {/* Botón a la derecha, alineado con las tabs */}
+                        <div className="flex-shrink-0">
+                          <Button
+                            onClick={() => openModalForContrato(contratoId)}
+                            className="bg-primary text-white"
                           >
-                            Todos
-                          </button>
-
-                          {tiposForContrato.map((t) => (
-                            <button
-                              key={t.id}
-                              onClick={() =>
-                                setActiveTipoTab((prev) => ({ ...prev, [contratoId]: t.id }))
-                              }
-                              className={cn(
-                                "px-3 py-1 rounded-md text-sm",
-                                activeTipo === t.id
-                                  ? "bg-primary/10 text-primary font-semibold"
-                                  : "bg-gray-100 text-gray-700"
-                              )}
-                            >
-                              {t.nombre}
-                            </button>
-                          ))}
+                            ➕ Nuevo pago
+                          </Button>
                         </div>
                       </div>
 
@@ -861,6 +793,106 @@ export default function PagosPorContrato() {
             </div>
           );
         })}
+        {/* Modal para agregar nuevo pago (único, fuera del map) */}
+        {modalOpen && modalContratoId !== null && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) closeModal();
+            }}
+          >
+            <div className="absolute inset-0 bg-black/40" />
+
+            <div ref={modalRef} className="relative bg-white rounded-lg shadow-lg w-full max-w-lg p-6 z-10">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-semibold">Agregar pago</h3>
+                <button
+                  onClick={closeModal}
+                  aria-label="Cerrar modal"
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  <XCircle className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3">
+                <DatePicker
+                  selected={parseISOToLocalDate(modalForm.periodo as string)}
+                  onChange={(date) => {
+                    if (!date) return;
+                    const localDate = new Date(date.getFullYear(), date.getMonth(), 1);
+                    setModalForm((prev) => ({ ...prev, periodo: formatDateToISO(localDate) }));
+                  }}
+                  dateFormat="MMMM yyyy"
+                  showMonthYearPicker
+                  locale={es}
+                  placeholderText="Periodo"
+                  className="border rounded-md px-2 py-1 w-full"
+                />
+
+                <Input
+                  type="date"
+                  value={modalForm.fecha_pago || ""}
+                  onChange={(e) => setModalForm((prev) => ({ ...prev, fecha_pago: e.target.value }))}
+                  placeholder="Fecha de pago"
+                />
+
+                <Input
+                  type="number"
+                  value={modalForm.monto_pagado ?? ""}
+                  onChange={(e) => setModalForm((prev) => ({ ...prev, monto_pagado: parseFloat(e.target.value) }))}
+                  placeholder="Monto"
+                />
+
+                <Select
+                  value={modalForm.estado_id ? String(modalForm.estado_id) : ""}
+                  onValueChange={(value) => setModalForm((prev) => ({ ...prev, estado_id: value ? parseInt(value) : undefined }))}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Estado" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {estados.map((estado) => (
+                      <SelectItem key={estado.id} value={String(estado.id)}>
+                        {estado.nombre}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  value={modalForm.tipo_pago_id ? String(modalForm.tipo_pago_id) : ""}
+                  onValueChange={(value) => setModalForm((prev) => ({ ...prev, tipo_pago_id: value ? parseInt(value) : undefined }))}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Tipo de pago" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {modalTipos.map((tipo) => (
+                      <SelectItem key={tipo.id} value={String(tipo.id)}>
+                        {tipo.nombre}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <div className="flex justify-end gap-2 mt-2">
+                  <Button variant="ghost" onClick={closeModal} className="text-gray-600">
+                    Cancelar
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      if (modalContratoId) handleAgregarPago(modalContratoId, modalForm);
+                    }}
+                    className="bg-primary text-white"
+                  >
+                    Guardar
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
