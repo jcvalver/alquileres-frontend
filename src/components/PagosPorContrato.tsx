@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { motion, AnimatePresence } from "framer-motion";
@@ -10,8 +10,9 @@ import {
   SelectValue,
 } from "../components/ui/select";
 import { cn } from "../lib/utils"; // utilidad de shadcn para combinar clases
-import { XCircle, Home, Wrench, Zap, Download, Eye, Copy } from "lucide-react";
+import { XCircle, Home, Wrench, Zap, Download, Eye, Copy, FileText, MinusCircle } from "lucide-react";
 import DatePicker from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css";
 import { es } from "date-fns/locale";
 
 interface EstadoPago {
@@ -38,7 +39,10 @@ interface Pago {
   tipo_pago_id?: number;
   tipos_pago?: { id: number; nombre: string };
   comprobante_pago?: string; // ruta relativa guardada en BD
-  comprobante_url?: string; // campo de salida para preview
+    comprobante_url?: string; // campo de salida para preview
+    // recibo: otro archivo asociado al pago (ej. recibo con monto)
+    recibo_pago?: string; // ruta relativa guardada en BD
+    recibo_url?: string; // campo de salida para preview
 }
 
 interface ContratoPagos {
@@ -68,6 +72,9 @@ export default function PagosPorContrato() {
 
   const API_URL = "http://localhost:4000";
 
+  // Limits for uploads
+  const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+
   // Normalize comprobante URLs returned by backend. If the backend returns a
   // relative path like '/uploads/...' the browser will resolve it against the
   // frontend origin (http://localhost:5173) which is wrong. Ensure we return
@@ -82,6 +89,9 @@ export default function PagosPorContrato() {
   };
 
   const [downloadingIds, setDownloadingIds] = useState<number[]>([]);
+  const [downloadingReciboIds, setDownloadingReciboIds] = useState<number[]>([]);
+
+  // ...existing code...
 
   const getFileNameFromContentDisposition = (cd?: string | null) => {
     if (!cd) return null;
@@ -91,6 +101,46 @@ export default function PagosPorContrato() {
     const fileName = cd.match(/filename="?([^";]+)"?/i);
     if (fileName && fileName[1]) return fileName[1];
     return null;
+  };
+
+  const getFileNameFromUrl = (u?: string | null | undefined) => {
+    if (!u) return null;
+    try {
+      const parts = String(u).split("/").filter(Boolean);
+      return parts[parts.length - 1] || null;
+    } catch {
+      return null;
+    }
+  };
+
+  const downloadRecibo = async (p: Pago) => {
+    const url = ensureAbsoluteUrl(p.recibo_url) ?? (p.recibo_pago ? `${API_URL}/${p.recibo_pago}` : null);
+    if (!url) {
+      alert('No hay recibo disponible para descargar');
+      return;
+    }
+
+    try {
+      setDownloadingReciboIds((s) => [...s, p.id]);
+      const res = await fetch(url, { method: 'GET', credentials: 'omit' });
+      if (!res.ok) throw new Error(`Error al descargar recibo: ${res.status}`);
+      const blob = await res.blob();
+      const cd = res.headers.get('Content-Disposition');
+      let filename = getFileNameFromContentDisposition(cd) || (p.recibo_pago ? p.recibo_pago.split('/').pop() : `recibo_${p.id}`);
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename || `recibo_${p.id}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(blobUrl);
+    } catch (err: any) {
+      console.error('Error descargando recibo:', err);
+      alert('Error al descargar recibo: ' + (err.message || 'desconocido'));
+    } finally {
+      setDownloadingReciboIds((s) => s.filter((id) => id !== p.id));
+    }
   };
 
   const downloadComprobante = async (p: Pago) => {
@@ -136,7 +186,7 @@ export default function PagosPorContrato() {
   const handleSaveModal = async (
     pagoId: number,
     contratoId: number,
-    form: Partial<Pago> & { comprobante_file?: File; comprobante_preview?: string }
+    form: Partial<Pago> & { comprobante_file?: File; comprobante_preview?: string; recibo_file?: File; recibo_preview?: string }
   ) => {
     // construir payload similar a handleGuardarEdicion
     const contrato = data.find((c) => c.contrato_id === contratoId);
@@ -164,14 +214,37 @@ export default function PagosPorContrato() {
     if (payload.tipo_pago_id !== undefined) payload.tipo_pago_id = payload.tipo_pago_id === null ? null : Number(payload.tipo_pago_id);
 
     try {
+      // Extra validation: block save if inline errors exist
+      if ((form as any).comprobante_error || (form as any).recibo_error) {
+        alert('Corrige los errores en los archivos adjuntos antes de guardar');
+        return;
+      }
+
+      // Re-validate files to guard against DOM manipulation
+      const validateFileSafely = (f: File | undefined, field: 'comprobante' | 'recibo') => {
+        if (!f) return true;
+        if (!f.type.startsWith('image/')) {
+          setModalForm((prev) => ({ ...prev, [`${field}_error`]: `Solo se permiten imágenes para el ${field}` } as any));
+          return false;
+        }
+        if (f.size > MAX_FILE_SIZE) {
+          setModalForm((prev) => ({ ...prev, [`${field}_error`]: `El ${field} supera el tamaño máximo de 5 MB` } as any));
+          return false;
+        }
+        return true;
+      };
+
+      if (!validateFileSafely(form.comprobante_file as File | undefined, 'comprobante')) return;
+      if (!validateFileSafely(form.recibo_file as File | undefined, 'recibo')) return;
       let res: Response;
-      if (form.comprobante_file) {
+      if (form.comprobante_file || form.recibo_file) {
         const fd = new FormData();
         Object.keys(payload).forEach((k) => {
           const v = (payload as any)[k];
           if (v !== undefined && v !== null) fd.append(k, String(v));
         });
-        fd.append("comprobante", form.comprobante_file);
+        if (form.comprobante_file) fd.append("comprobante", form.comprobante_file);
+        if (form.recibo_file) fd.append("recibo", form.recibo_file);
 
         res = await fetch(`${API_URL}/api/pagos/${pagoId}`, { method: "PUT", body: fd });
       } else {
@@ -207,6 +280,12 @@ export default function PagosPorContrato() {
                         tipos_pago: tipoActualizado ? { id: tipoActualizado.id, nombre: tipoActualizado.nombre } : p.tipos_pago,
                         comprobante_pago: (actualizado as any).comprobante_pago,
                         comprobante_url: ensureAbsoluteUrl((actualizado as any).comprobante_url) ?? ((actualizado as any).comprobante_pago ? `${API_URL}/${(actualizado as any).comprobante_pago}` : undefined),
+                        recibo_pago: (actualizado as any).recibo_pago,
+                        // If server didn't return a recibo URL, prefer the freshly uploaded preview from the modal
+                        recibo_url:
+                          ensureAbsoluteUrl((actualizado as any).recibo_url) ??
+                          ((actualizado as any).recibo_pago ? `${API_URL}/${(actualizado as any).recibo_pago}` : undefined) ??
+                          (form.recibo_preview ?? undefined),
                       }
                     : p
                 ),
@@ -219,6 +298,11 @@ export default function PagosPorContrato() {
       if (form.comprobante_preview) {
         try {
           URL.revokeObjectURL(form.comprobante_preview);
+        } catch {}
+      }
+      if (form.recibo_preview) {
+        try {
+          URL.revokeObjectURL(form.recibo_preview);
         } catch {}
       }
 
@@ -237,7 +321,7 @@ export default function PagosPorContrato() {
   const [modalContratoId, setModalContratoId] = useState<number | null>(null);
   const [modalTipos, setModalTipos] = useState<TipoPago[]>([]);
   const [modalForm, setModalForm] = useState<
-    Partial<Pago> & { comprobante_file?: File; comprobante_preview?: string }
+    Partial<Pago> & { comprobante_file?: File; comprobante_preview?: string; recibo_file?: File; recibo_preview?: string; comprobante_error?: string; recibo_error?: string }
   >({});
   const [modalEditingPagoId, setModalEditingPagoId] = useState<number | null>(null);
   // View-only modal state
@@ -370,6 +454,30 @@ export default function PagosPorContrato() {
     }
   };
 
+  // Formatea bytes a cadena legible (ej. 1.2 MB)
+  const formatFileSize = (bytes?: number) => {
+    if (!bytes || bytes <= 0) return "0 B";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    const i = Math.floor(Math.log(bytes) / Math.log(1024));
+    const v = bytes / Math.pow(1024, i);
+    return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+  };
+
+  // Generate month options for periodo select (from pastYears before to futureYears after)
+  const generatePeriodOptions = (pastYears = 2, futureYears = 1) => {
+    const opts: string[] = [];
+    const now = new Date();
+    const startYear = now.getFullYear() - pastYears;
+    const endYear = now.getFullYear() + futureYears;
+    for (let y = endYear; y >= startYear; y--) {
+      for (let m = 11; m >= 0; m--) {
+        const mm = String(m + 1).padStart(2, "0");
+        opts.push(`${y}-${mm}`);
+      }
+    }
+    return opts;
+  };
+
   // 🔹 Cargar pagos agrupados
   useEffect(() => {
     fetch(`${API_URL}/api/pagos/agrupados`)
@@ -382,6 +490,7 @@ export default function PagosPorContrato() {
           pagos: (c.pagos || []).map((p) => ({
             ...p,
             comprobante_url: ensureAbsoluteUrl(p.comprobante_url) ?? (p.comprobante_pago ? `${API_URL}/${p.comprobante_pago}` : undefined),
+            recibo_url: ensureAbsoluteUrl((p as any).recibo_url) ?? ((p as any).recibo_pago ? `${API_URL}/${(p as any).recibo_pago}` : undefined),
           })),
         }));
         setData(normalized);
@@ -417,10 +526,33 @@ export default function PagosPorContrato() {
       return;
     }
 
+    // Extra validation: if inline errors exist, block submit
+    if ((form as any)?.comprobante_error || (form as any)?.recibo_error) {
+      alert("Corrige los errores en los archivos adjuntos antes de guardar");
+      return;
+    }
+
+    // Re-validate files server-side (client-side guard in case DOM was manipulated)
+    const validateFileSafely = (f: File | undefined, field: "comprobante" | "recibo") => {
+      if (!f) return true;
+      if (!f.type.startsWith("image/")) {
+        setModalForm((prev) => ({ ...prev, [`${field}_error`]: `Solo se permiten imágenes para el ${field}` } as any));
+        return false;
+      }
+      if (f.size > MAX_FILE_SIZE) {
+        setModalForm((prev) => ({ ...prev, [`${field}_error`]: `El ${field} supera el tamaño máximo de 5 MB` } as any));
+        return false;
+      }
+      return true;
+    };
+
+    if (!validateFileSafely(pago.comprobante_file as File | undefined, 'comprobante')) return;
+    if (!validateFileSafely(pago.recibo_file as File | undefined, 'recibo')) return;
+
     try {
       let res: Response;
-      if (pago.comprobante_file) {
-        // si hay un archivo, enviamos multipart/form-data
+      // si hay algún archivo (comprobante o recibo), enviamos multipart/form-data
+      if (pago.comprobante_file || pago.recibo_file) {
         const fd = new FormData();
         fd.append("contrato_id", String(contratoId));
         fd.append("periodo", String(pago.periodo));
@@ -431,8 +563,8 @@ export default function PagosPorContrato() {
         fd.append("estado_id", String(pago.estado_id || 1));
         fd.append("notas", pago.notas || "");
         fd.append("tipo_pago_id", String(pago.tipo_pago_id ?? ""));
-        // nombre sugerido del campo: 'comprobante' — ajustar si el backend espera otro nombre
-        fd.append("comprobante", pago.comprobante_file);
+        if (pago.comprobante_file) fd.append("comprobante", pago.comprobante_file);
+        if (pago.recibo_file) fd.append("recibo", pago.recibo_file);
 
         res = await fetch(`${API_URL}/api/pagos`, {
           method: "POST",
@@ -470,17 +602,23 @@ export default function PagosPorContrato() {
                 ...c,
                 pagos: [
                   ...c.pagos,
-                  {
-                    ...pagoCreado,
-                    estados_pago: estadoCreado
-                      ? { id: estadoCreado.id, nombre: estadoCreado.nombre }
-                      : { id: 1, nombre: "Pendiente" },
-                    tipos_pago: tipoCreado
-                      ? { id: tipoCreado.id, nombre: tipoCreado.nombre }
-                      : undefined,
+                    {
+                      ...pagoCreado,
+                      estados_pago: estadoCreado
+                        ? { id: estadoCreado.id, nombre: estadoCreado.nombre }
+                        : { id: 1, nombre: "Pendiente" },
+                      tipos_pago: tipoCreado
+                        ? { id: tipoCreado.id, nombre: tipoCreado.nombre }
+                        : undefined,
                       comprobante_pago: pagoCreado.comprobante_pago,
                       comprobante_url: ensureAbsoluteUrl(pagoCreado.comprobante_url) ?? (pagoCreado.comprobante_pago ? `${API_URL}/${pagoCreado.comprobante_pago}` : undefined),
-                  },
+                      recibo_pago: pagoCreado.recibo_pago,
+                      // If backend didn't return recibo_url, use modal preview object URL as provisional URL
+                      recibo_url:
+                        ensureAbsoluteUrl(pagoCreado.recibo_url) ??
+                        (pagoCreado.recibo_pago ? `${API_URL}/${pagoCreado.recibo_pago}` : undefined) ??
+                        (modalForm.recibo_preview ?? undefined),
+                    },
                 ],
               }
             : c
@@ -492,7 +630,8 @@ export default function PagosPorContrato() {
 
       // cerrar modal si estaba abierto
   // liberar preview si existe
-  if (modalForm.comprobante_preview) URL.revokeObjectURL(modalForm.comprobante_preview);
+      if (modalForm.comprobante_preview) URL.revokeObjectURL(modalForm.comprobante_preview);
+      if (modalForm.recibo_preview) URL.revokeObjectURL(modalForm.recibo_preview);
   setModalOpen(false);
   setModalContratoId(null);
   setModalForm({});
@@ -532,6 +671,8 @@ export default function PagosPorContrato() {
       // When editing, prefer the server-provided preview URL so existing comprobantes are visible
       comprobante_preview: undefined,
       comprobante_url: ensureAbsoluteUrl(p.comprobante_url) ?? (p.comprobante_pago ? `${API_URL}/${p.comprobante_pago}` : undefined),
+      recibo_preview: undefined,
+      recibo_url: ensureAbsoluteUrl((p as any).recibo_url) ?? ((p as any).recibo_pago ? `${API_URL}/${(p as any).recibo_pago}` : undefined),
     });
     setModalContratoId(contratoId);
     setModalEditingPagoId(p.id);
@@ -542,6 +683,11 @@ export default function PagosPorContrato() {
     if (modalForm.comprobante_preview) {
       try {
         URL.revokeObjectURL(modalForm.comprobante_preview);
+      } catch {}
+    }
+    if (modalForm.recibo_preview) {
+      try {
+        URL.revokeObjectURL(modalForm.recibo_preview);
       } catch {}
     }
     setModalOpen(false);
@@ -615,7 +761,7 @@ export default function PagosPorContrato() {
             }}
           >
             <div className="absolute inset-0 bg-black/40" />
-            <div className="relative bg-white rounded-lg shadow-lg w-full max-w-lg p-6 z-10">
+            <div className="relative bg-white rounded-lg shadow-lg w-full max-w-lg p-6 z-10 max-h-[90vh] overflow-y-auto">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="text-lg font-semibold">Detalles del pago</h3>
                 <button
@@ -642,10 +788,6 @@ export default function PagosPorContrato() {
                   <div className="text-sm">{formatDateDisplay(viewPago.fecha_pago)}</div>
                 </div>
 
-                <div>
-                  <label className="block text-xs text-gray-500">Monto esperado</label>
-                  <div className="text-sm">{formatCurrencySol(viewPago.monto_esperado)}</div>
-                </div>
 
                 <div>
                   <label className="block text-xs text-gray-500">Monto pagado</label>
@@ -662,41 +804,105 @@ export default function PagosPorContrato() {
                   <div className="text-sm">{viewPago.tipos_pago?.nombre ?? '-'}</div>
                 </div>
 
-                <div>
-                  <label className="block text-xs text-gray-500">Método</label>
-                  <div className="text-sm">{viewPago.metodo ?? '-'}</div>
-                </div>
+                {/* Monto esperado y Método removed from detail view as requested */}
 
-                <div>
-                  <label className="block text-xs text-gray-500">Notas</label>
-                  <div className="text-sm whitespace-pre-wrap">{viewPago.notas ?? '-'}</div>
-                </div>
+                {/* Comentarios moved below attachments */}
 
-                <div>
-                  <label className="block text-xs text-gray-500">Comprobante</label>
-                  {viewPago.comprobante_url || viewPago.comprobante_pago ? (
-                    (() => {
-                      const src = ensureAbsoluteUrl(viewPago.comprobante_url) ?? (viewPago.comprobante_pago ? `${API_URL}/${viewPago.comprobante_pago}` : undefined);
-                      return (
-                        <div className="mt-2">
-                          <img src={src} alt="Comprobante" className="w-40 h-24 object-cover border rounded" />
-                          <div className="flex items-center gap-2 mt-2">
-                            <Button size="sm" onClick={() => downloadComprobante(viewPago)} disabled={downloadingIds.includes(viewPago.id)} title="Descargar comprobante">
-                              <Download className="w-4 h-4" />
-                            </Button>
-                            <Button size="sm" onClick={() => copyToClipboard(src)} title="Copiar enlace">
-                              <Copy className="w-4 h-4" />
-                            </Button>
-                            <a href={src} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
-                              Abrir
-                            </a>
+                {/* Mostrar recibo y comprobante verticalmente (Recibo primero) */}
+                <div className="mt-2 flex flex-col gap-6">
+                  <div className="flex-1">
+                    <label className="block text-xs text-gray-500">Recibo</label>
+                    {viewPago.recibo_url || viewPago.recibo_pago ? (
+                      (() => {
+                        const src = ensureAbsoluteUrl((viewPago as any).recibo_url) ?? ((viewPago as any).recibo_pago ? `${API_URL}/${(viewPago as any).recibo_pago}` : undefined);
+                        const isPdf = src ? /\.pdf$/i.test(src) : false;
+                        const name = getFileNameFromUrl(src) || "recibo";
+                        const isProvisional = src ? String(src).startsWith("blob:") : false;
+                        return (
+                          <div className="mt-2">
+                            {isPdf ? (
+                              <div className="flex items-center gap-3">
+                                <FileText className="w-5 h-5 text-indigo-600" />
+                                <div className="flex flex-col">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-sm font-medium">{name}</span>
+                                    {isProvisional ? (
+                                      <span className="text-xs bg-yellow-100 text-yellow-800 rounded px-1 py-0.5">Provisional</span>
+                                    ) : null}
+                                  </div>
+                                  <div className="flex items-center gap-2 mt-1">
+                                    <Button size="sm" onClick={() => downloadRecibo(viewPago)} disabled={downloadingReciboIds.includes(viewPago.id)} title="Descargar recibo" className="bg-indigo-50 text-indigo-700">
+                                      <FileText className="w-4 h-4" />
+                                    </Button>
+                                    <Button size="sm" onClick={() => copyToClipboard(src)} title="Copiar enlace">
+                                      <Copy className="w-4 h-4" />
+                                    </Button>
+                                    <a href={src} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
+                                      Abrir
+                                    </a>
+                                  </div>
+                                </div>
+                              </div>
+                            ) : (
+                              <>
+                                <div className="relative inline-block">
+                                  <img src={src} alt="Recibo" className="w-16 h-12 object-cover border rounded" />
+                                  {isProvisional ? (
+                                    <span className="absolute top-0 right-0 text-xs bg-yellow-100 text-yellow-800 rounded px-1 py-0.5">Provisional</span>
+                                  ) : null}
+                                </div>
+                                <div className="flex items-center gap-2 mt-2">
+                                  <Button size="sm" onClick={() => downloadRecibo(viewPago)} disabled={downloadingReciboIds.includes(viewPago.id)} title="Descargar recibo" className="bg-indigo-50 text-indigo-700">
+                                    <FileText className="w-4 h-4" />
+                                  </Button>
+                                  <Button size="sm" onClick={() => copyToClipboard(src)} title="Copiar enlace">
+                                    <Copy className="w-4 h-4" />
+                                  </Button>
+                                  <a href={src} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
+                                    Abrir
+                                  </a>
+                                </div>
+                              </>
+                            )}
                           </div>
-                        </div>
-                      );
-                    })()
-                  ) : (
-                    <div className="text-sm text-gray-400">—</div>
-                  )}
+                        );
+                      })()
+                    ) : (
+                      <div className="text-sm text-gray-400">—</div>
+                    )}
+                  </div>
+
+                  <div className="flex-1">
+                    <label className="block text-xs text-gray-500">Comprobante</label>
+                    {viewPago.comprobante_url || viewPago.comprobante_pago ? (
+                      (() => {
+                        const src = ensureAbsoluteUrl(viewPago.comprobante_url) ?? (viewPago.comprobante_pago ? `${API_URL}/${viewPago.comprobante_pago}` : undefined);
+                        return (
+                          <div className="mt-2">
+                            <img src={src} alt="Comprobante" className="w-16 h-12 object-cover border rounded" />
+                            <div className="flex items-center gap-2 mt-2">
+                              <Button size="sm" onClick={() => downloadComprobante(viewPago)} disabled={downloadingIds.includes(viewPago.id)} title="Descargar comprobante">
+                                <Download className="w-4 h-4" />
+                              </Button>
+                              <Button size="sm" onClick={() => copyToClipboard(src)} title="Copiar enlace">
+                                <Copy className="w-4 h-4" />
+                              </Button>
+                              <a href={src} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
+                                Abrir
+                              </a>
+                            </div>
+                          </div>
+                        );
+                      })()
+                    ) : (
+                      <div className="text-sm text-gray-400">—</div>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs text-gray-500">Comentarios</label>
+                  <div className="text-sm whitespace-pre-wrap">{viewPago.notas ?? '-'}</div>
                 </div>
 
                 <div className="flex justify-end">
@@ -760,7 +966,7 @@ export default function PagosPorContrato() {
                 }
                 className={`w-full text-left px-4 py-3 font-semibold flex justify-between items-center transition-colors ${
                   isOpen
-                    ? "bg-primary/10 text-primary"
+                    ? "bg-white text-primary"
                     : "bg-gray-50 hover:bg-gray-100"
                 }`}
               >
@@ -827,7 +1033,7 @@ export default function PagosPorContrato() {
                                   }
                                   className={cn(
                                     "flex items-center gap-2 min-w-[96px] px-3 py-1 rounded-full text-sm transition-shadow duration-150",
-                                    active ? "bg-primary/10 text-primary shadow" : "bg-white text-gray-700 border"
+                                    active ? "bg-white text-primary shadow" : "bg-white text-gray-700 border"
                                   )}
                                 >
                                   <Icon className={cn("w-4 h-4", active ? "text-primary" : "text-gray-400")} />
@@ -845,9 +1051,9 @@ export default function PagosPorContrato() {
                         <div className="flex-shrink-0">
                           <Button
                             onClick={() => openModalForContrato(contratoId)}
-                            className="bg-primary text-white"
+                            className="bg-primary text-white px-3 py-1 rounded-md shadow-sm hover:shadow-md transition hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/25"
                           >
-                            ➕ 
+                            ➕
                           </Button>
                         </div>
                       </div>
@@ -862,7 +1068,7 @@ export default function PagosPorContrato() {
                               <th className="p-2 border-b">Monto</th>
                                   {/* Tipo eliminado: se muestra vía tabs */}
                               <th className="p-2 border-b">Estado</th>
-                              {/* Comprobante column removed; download icon moved to Acciones */}
+                              <th className="p-2 border-b">Comprobantes</th>
                               <th className="p-2 border-b">Acciones</th>
                             </tr>
                           </thead>
@@ -895,23 +1101,49 @@ export default function PagosPorContrato() {
                                     </span>
                                   </td>
 
-                                  <td className="p-2 space-x-2 flex items-center">
-                                    {/* Download icon button (tooltip via title) */}
-                                    { (p.comprobante_url || p.comprobante_pago) ? (
-                                      <Button
-                                        size="sm"
-                                        onClick={() => downloadComprobante(p)}
-                                        title="Descargar comprobante"
-                                        aria-label="Descargar comprobante"
-                                        disabled={downloadingIds.includes(p.id)}
-                                        className="inline-flex items-center mr-1"
-                                      >
-                                        <Download className="w-4 h-4" />
-                                      </Button>
-                                    ) : (
-                                      <span className="text-sm text-gray-400 mr-2">—</span>
-                                    )}
+                                  <td className="p-2">
+                                    <div className="flex items-center gap-2">
+                                      { (p.recibo_url || p.recibo_pago) ? (
+                                        <Button
+                                          size="sm"
+                                          onClick={() => downloadRecibo(p)}
+                                          title="Descargar recibo"
+                                          aria-label="Descargar recibo"
+                                          disabled={downloadingReciboIds.includes(p.id)}
+                                          className="inline-flex items-center bg-indigo-50 text-indigo-700"
+                                        >
+                                          <FileText className="w-4 h-4" />
+                                        </Button>
+                                      ) : (
+                                        <span title="Sin recibo" className="inline-block">
+                                          <Button size="sm" disabled aria-label="Sin recibo" className="inline-flex text-indigo-200 bg-indigo-50/20" tabIndex={-1}>
+                                            <FileText className="w-4 h-4 text-indigo-400" />
+                                          </Button>
+                                        </span>
+                                      )}
 
+                                      { (p.comprobante_url || p.comprobante_pago) ? (
+                                        <Button
+                                          size="sm"
+                                          onClick={() => downloadComprobante(p)}
+                                          title="Descargar comprobante"
+                                          aria-label="Descargar comprobante"
+                                          disabled={downloadingIds.includes(p.id)}
+                                          className="inline-flex items-center"
+                                        >
+                                          <Download className="w-4 h-4" />
+                                        </Button>
+                                      ) : (
+                                        <span title="Sin comprobante" className="inline-block">
+                                          <Button size="sm" disabled aria-label="Sin comprobante" className="inline-flex text-gray-300 bg-gray-50/40" tabIndex={-1}>
+                                            <Download className="w-4 h-4 text-gray-400" />
+                                          </Button>
+                                        </span>
+                                      )}
+                                    </div>
+                                  </td>
+
+                                  <td className="p-2 space-x-2 flex items-center">
                                       {/* View-only button (eye) */}
                                       <Button
                                         size="sm"
@@ -931,6 +1163,8 @@ export default function PagosPorContrato() {
                                         size="sm"
                                         onClick={() => openEditModal(p, contrato.contrato_id)}
                                         className="opacity-100"
+                                        title="Editar pago"
+                                        aria-label="Editar pago"
                                       >
                                         ✏️
                                       </Button>
@@ -938,12 +1172,15 @@ export default function PagosPorContrato() {
                                     <Button
                                       size="sm"
                                       variant="destructive"
+                                      className="shadow-sm hover:shadow-md focus:outline-none focus:ring-2 focus:ring-red-200"
                                       onClick={() =>
                                         handleEliminarPago(
                                           p.id,
                                           contrato.contrato_id
                                         )
                                       }
+                                      title="Eliminar pago"
+                                      aria-label="Eliminar pago"
                                     >
                                       🗑️
                                     </Button>
@@ -971,7 +1208,7 @@ export default function PagosPorContrato() {
           >
             <div className="absolute inset-0 bg-black/40" />
 
-              <div ref={modalRef} className="relative bg-white rounded-lg shadow-lg w-full max-w-lg p-6 z-10">
+              <div ref={modalRef} className="relative bg-white rounded-lg shadow-lg w-full max-w-lg p-6 z-10 max-h-[90vh] overflow-y-auto">
               <div className="flex justify-between items-center mb-4">
                 <h3 className="text-lg font-semibold">{modalEditingPagoId ? 'Actualizar pago' : 'Agregar pago'}</h3>
                 <button
@@ -983,115 +1220,323 @@ export default function PagosPorContrato() {
                 </button>
               </div>
 
-                <div className="grid grid-cols-1 gap-3">
-                <DatePicker
-                  selected={parseISOToLocalDate(modalForm.periodo as string)}
-                  onChange={(date) => {
-                    if (!date) return;
-                    const localDate = new Date(date.getFullYear(), date.getMonth(), 1);
-                    setModalForm((prev) => ({ ...prev, periodo: formatDateToISO(localDate) }));
-                  }}
-                  dateFormat="MMMM yyyy"
-                  showMonthYearPicker
-                  locale={es}
-                  placeholderText="Periodo"
-                  className="border rounded-md px-2 py-1 w-full"
-                />
+                <div className="grid grid-cols-1 gap-4">
+                  {/* Section: Payment details */}
+                  <div className="space-y-2 p-3 border rounded-md bg-white shadow-sm">
+                    <h4 className="text-sm font-semibold">Detalle del pago</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <Select
+                        value={modalForm.tipo_pago_id ? String(modalForm.tipo_pago_id) : ""}
+                        onValueChange={(value) => setModalForm((prev) => ({ ...prev, tipo_pago_id: value ? parseInt(value) : undefined }))}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Tipo" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {modalTipos.map((tipo) => (
+                            <SelectItem key={tipo.id} value={String(tipo.id)}>
+                              {tipo.nombre}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
 
-                <Input
-                  type="date"
-                  value={modalForm.fecha_pago || ""}
-                  onChange={(e) => setModalForm((prev) => ({ ...prev, fecha_pago: e.target.value }))}
-                  placeholder="Fecha de pago"
-                />
+                      <Select
+                        value={modalForm.estado_id ? String(modalForm.estado_id) : ""}
+                        onValueChange={(value) => setModalForm((prev) => ({ ...prev, estado_id: value ? parseInt(value) : undefined }))}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Estado" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {estados.map((estado) => (
+                            <SelectItem key={estado.id} value={String(estado.id)}>
+                              {estado.nombre}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
 
-                <Input
-                  type="number"
-                  value={modalForm.monto_pagado ?? ""}
-                  onChange={(e) => setModalForm((prev) => ({ ...prev, monto_pagado: parseFloat(e.target.value) }))}
-                  placeholder="Monto"
-                />
+                      <Input
+                        type="number"
+                        value={modalForm.monto_pagado ?? ""}
+                        onChange={(e) => setModalForm((prev) => ({ ...prev, monto_pagado: parseFloat(e.target.value) }))}
+                        placeholder="Monto pagado"
+                      />
+                    </div>
+                  </div>
 
-                <Select
-                  value={modalForm.estado_id ? String(modalForm.estado_id) : ""}
-                  onValueChange={(value) => setModalForm((prev) => ({ ...prev, estado_id: value ? parseInt(value) : undefined }))}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Estado" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {estados.map((estado) => (
-                      <SelectItem key={estado.id} value={String(estado.id)}>
-                        {estado.nombre}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  {/* Section: Dates */}
+                  <div className="space-y-2 p-3 border rounded-md bg-white shadow-sm">
+                    <h4 className="text-sm font-semibold">Fechas</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 gap-3">
+                        <DatePicker
+                          selected={parseISOToLocalDate(modalForm.periodo as string)}
+                          onChange={(date) => {
+                            if (!date) return;
+                            const localDate = new Date(date.getFullYear(), date.getMonth(), 1);
+                            setModalForm((prev) => ({ ...prev, periodo: formatDateToISO(localDate) }));
+                          }}
+                          dateFormat="MMMM yyyy"
+                          showMonthYearPicker
+                          locale={es}
+                          placeholderText="Periodo"
+                          className="border rounded-md px-2 py-1 w-full"
+                        />
+                      </div>
 
-                <Select
-                  value={modalForm.tipo_pago_id ? String(modalForm.tipo_pago_id) : ""}
-                  onValueChange={(value) => setModalForm((prev) => ({ ...prev, tipo_pago_id: value ? parseInt(value) : undefined }))}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Tipo de pago" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {modalTipos.map((tipo) => (
-                      <SelectItem key={tipo.id} value={String(tipo.id)}>
-                        {tipo.nombre}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                      <DatePicker
+                        selected={parseISOToLocalDate(modalForm.fecha_pago as string)}
+                        onChange={(date) => {
+                          if (!date) return;
+                          // Guardar fecha de pago en formato YYYY-MM-DD
+                          setModalForm((prev) => ({ ...prev, fecha_pago: formatDateToISO(new Date(date.getFullYear(), date.getMonth(), date.getDate())) }));
+                        }}
+                        dateFormat="dd/MM/yyyy"
+                        locale={es}
+                        placeholderText="Fecha de pago"
+                        // Render popper inline (no portal/fixed). Use a dedicated popper class with lower z-index
+                        popperClassName="fecha-datepicker-popper"
+                        // Use the shared Input component as the visible control so style matches other fields
+                        customInput={<Input placeholder="Fecha de pago" readOnly className="relative z-40" />}
+                      />
+                    </div>
+                  </div>
 
-                {/* Comprobante (imagen) */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Comprobante</label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) {
-                        setModalForm((prev) => ({ ...prev, comprobante_file: undefined, comprobante_preview: undefined }));
-                        return;
-                      }
-                      const preview = URL.createObjectURL(f);
-                      setModalForm((prev) => ({ ...prev, comprobante_file: f, comprobante_preview: preview }));
-                    }}
-                    className="mt-1"
-                  />
+                  {/* Section: Attachments */}
+                  <div className="space-y-2 p-3 border rounded-md bg-white shadow-sm">
+                    <h4 className="text-sm font-semibold">Adjuntos</h4>
+                    <div className="grid grid-cols-1 gap-4 mt-2">
+                      {/* Recibo card (now first) */}
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Recibo</label>
+                        <div className="border-2 border-dashed rounded-lg p-3 hover:border-primary transition-colors bg-white shadow-sm border-gray-100">
+                          <input
+                            id="recibo-input"
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) {
+                                try {
+                                  if (modalForm.recibo_preview) URL.revokeObjectURL(modalForm.recibo_preview);
+                                } catch {}
+                                setModalForm((prev) => ({ ...prev, recibo_file: undefined, recibo_preview: undefined }));
+                                return;
+                              }
 
-                  {(modalForm.comprobante_preview || modalForm.comprobante_url) && (
-                    <img
-                      src={modalForm.comprobante_preview || modalForm.comprobante_url}
-                      alt="Comprobante"
-                      className="mt-2 w-36 h-20 object-cover border rounded"
-                    />
-                  )}
+                              // Validate type and size (images only)
+                              if (!f.type.startsWith('image/')) {
+                                setModalForm((prev) => ({ ...prev, recibo_error: 'Solo se permiten imágenes para el recibo' }));
+                                const inp = document.getElementById('recibo-input') as HTMLInputElement | null;
+                                if (inp) inp.value = '';
+                                return;
+                              }
+                              if (f.size > MAX_FILE_SIZE) {
+                                setModalForm((prev) => ({ ...prev, recibo_error: 'El recibo supera el tamaño máximo de 5 MB' }));
+                                const inp = document.getElementById('recibo-input') as HTMLInputElement | null;
+                                if (inp) inp.value = '';
+                                return;
+                              }
+
+                              const preview = URL.createObjectURL(f);
+                              setModalForm((prev) => ({ ...prev, recibo_file: f, recibo_preview: preview, recibo_error: undefined }));
+                            }}
+                            className="hidden"
+                          />
+
+                          <div className="flex items-center gap-3">
+                            <label htmlFor="recibo-input" className="cursor-pointer flex items-center gap-3 flex-1">
+                              <div className="w-16 h-12 flex-shrink-0">
+                                {(() => {
+                                  const file = modalForm.recibo_file as File | undefined;
+                                  const url = modalForm.recibo_preview || modalForm.recibo_url;
+                                  const isImage = file ? file.type.startsWith('image/') : /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(String(url || ''));
+                                  const isPdf = file ? file.type === 'application/pdf' : /\.pdf$/i.test(String(url || ''));
+
+                                  if (isImage) {
+                                    return <img src={String(url)} alt="Recibo" className="w-16 h-12 object-cover rounded" />;
+                                  }
+
+                                  if (isPdf) {
+                                    return (
+                                      <div className="w-16 h-12 flex items-center justify-center bg-gray-50 rounded">
+                                        <FileText className="w-5 h-5 text-indigo-600" />
+                                      </div>
+                                    );
+                                  }
+
+                                  return (
+                                    <div className="w-16 h-12 flex items-center justify-center bg-gray-50 rounded">
+                                      <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V7M16 3h-1a2 2 0 00-2 2v2M8 3h8v4H8V3z"></path></svg>
+                                    </div>
+                                  );
+                                })()}
+                              </div>
+
+                              <div className="ml-2 flex-1">
+                                <div className="text-sm font-medium">{modalForm.recibo_file ? `${modalForm.recibo_file.name} · ${formatFileSize(modalForm.recibo_file.size)}` : getFileNameFromUrl(modalForm.recibo_url) || 'Subir recibo'}</div>
+                                <div className="text-xs text-gray-500">Solo imágenes · máximo 5MB</div>
+                                {modalForm.recibo_error ? <div className="text-xs text-red-600 mt-1">{modalForm.recibo_error}</div> : null}
+                              </div>
+                            </label>
+
+                            <div className="flex items-center gap-2">
+                              {modalForm.recibo_preview ? (
+                                <>
+                                  <a href={modalForm.recibo_preview} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">Abrir</a>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      try { URL.revokeObjectURL(modalForm.recibo_preview as string); } catch {}
+                                      setModalForm((prev) => ({ ...prev, recibo_file: undefined, recibo_preview: undefined, recibo_error: undefined }));
+                                      const inp = document.getElementById('recibo-input') as HTMLInputElement | null;
+                                      if (inp) inp.value = '';
+                                    }}
+                                    className="text-sm text-red-600 hover:underline"
+                                    title="Remover recibo"
+                                  >
+                                    Remover
+                                  </button>
+                                </>
+                              ) : (
+                                <label htmlFor="recibo-input" className="text-sm text-primary hover:underline cursor-pointer">Seleccionar</label>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Comprobante card (now second) */}
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Comprobante</label>
+                        <div className="border-2 border-dashed rounded-lg p-3 hover:border-primary transition-colors bg-white shadow-sm border-gray-100">
+                          <input
+                            id="comprobante-input"
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) {
+                                try {
+                                  if (modalForm.comprobante_preview) URL.revokeObjectURL(modalForm.comprobante_preview);
+                                } catch {}
+                                setModalForm((prev) => ({ ...prev, comprobante_file: undefined, comprobante_preview: undefined }));
+                                return;
+                              }
+
+                              // Validate type and size (images only)
+                              if (!f.type.startsWith("image/")) {
+                                setModalForm((prev) => ({ ...prev, comprobante_error: "Solo se permiten imágenes para el comprobante" }));
+                                const inp = document.getElementById('comprobante-input') as HTMLInputElement | null;
+                                if (inp) inp.value = '';
+                                return;
+                              }
+                              if (f.size > MAX_FILE_SIZE) {
+                                setModalForm((prev) => ({ ...prev, comprobante_error: "El comprobante supera el tamaño máximo de 5 MB" }));
+                                const inp = document.getElementById('comprobante-input') as HTMLInputElement | null;
+                                if (inp) inp.value = '';
+                                return;
+                              }
+
+                              const preview = URL.createObjectURL(f);
+                              setModalForm((prev) => ({ ...prev, comprobante_file: f, comprobante_preview: preview, comprobante_error: undefined }));
+                            }}
+                            className="hidden"
+                          />
+
+                          <label htmlFor="comprobante-input" className="cursor-pointer flex items-center gap-3">
+                            {modalForm.comprobante_preview || modalForm.comprobante_url ? (
+                              <img src={modalForm.comprobante_preview || modalForm.comprobante_url} alt="Comprobante" className="w-16 h-12 object-cover rounded" />
+                            ) : (
+                              <div className="w-16 h-12 flex items-center justify-center bg-gray-50 rounded">
+                                <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V7M16 3h-1a2 2 0 00-2 2v2M8 3h8v4H8V3z"></path></svg>
+                              </div>
+                            )}
+
+                            <div className="flex-1">
+                              <div className="text-sm font-medium">{(() => {
+                                  if (modalForm.comprobante_file) return `${modalForm.comprobante_file.name} · ${formatFileSize(modalForm.comprobante_file.size)}`;
+                                  return getFileNameFromUrl(modalForm.comprobante_url) || 'Subir comprobante';
+                                })()}</div>
+                              <div className="text-xs text-gray-500">Solo imágenes · máximo 5MB</div>
+                              {modalForm.comprobante_error ? <div className="text-xs text-red-600 mt-1">{modalForm.comprobante_error}</div> : null}
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              {modalForm.comprobante_preview ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    try { URL.revokeObjectURL(modalForm.comprobante_preview as string); } catch {}
+                                    setModalForm((prev) => ({ ...prev, comprobante_file: undefined, comprobante_preview: undefined, comprobante_error: undefined }));
+                                    const inp = document.getElementById('comprobante-input') as HTMLInputElement | null;
+                                    if (inp) inp.value = '';
+                                  }}
+                                  className="text-sm text-red-600 hover:underline"
+                                  title="Remover comprobante"
+                                >
+                                  Remover
+                                </button>
+                              ) : (
+                                <label htmlFor="comprobante-input" className="text-sm text-primary hover:underline cursor-pointer">Seleccionar</label>
+                              )}
+                            </div>
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Section: Comments & Actions */}
+                  <div className="space-y-2">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700">Comentarios</label>
+                      <textarea
+                        value={modalForm.notas ?? ""}
+                        onChange={(e) => {
+                          const v = (e.target.value || "").slice(0, 200);
+                          setModalForm((prev) => ({ ...prev, notas: v }));
+                        }}
+                        rows={3}
+                        placeholder="Agregar comentarios adicionales..."
+                        className="mt-1 w-full border rounded-md px-2 py-1 text-sm"
+                        aria-label="Comentarios adicionales"
+                      />
+                      <div className={cn("text-xs mt-1", (modalForm.notas?.length ?? 0) >= 200 ? "text-red-600" : "text-gray-500")}>{(modalForm.notas?.length ?? 0)}/200 caracteres</div>
+                    </div>
+
+                    <div className="flex justify-end gap-2 mt-2">
+                      <Button variant="ghost" onClick={closeModal} className="bg-white border px-4 py-2 rounded-md text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary/20">
+                        Cancelar
+                      </Button>
+                      {modalForm.comprobante_error || modalForm.recibo_error ? (
+                        <span title={modalForm.comprobante_error ?? modalForm.recibo_error}>
+                          <Button className="bg-primary text-white px-4 py-2 rounded-md shadow-sm transition hover:shadow-md hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/30" disabled>
+                            {modalEditingPagoId ? "Guardar cambios" : "Guardar"}
+                          </Button>
+                        </span>
+                      ) : (
+                        <Button
+                          onClick={() => {
+                            if (modalContratoId) {
+                              if (modalEditingPagoId) {
+                                // save edits
+                                handleSaveModal(modalEditingPagoId, modalContratoId, modalForm);
+                              } else {
+                                handleAgregarPago(modalContratoId, modalForm);
+                              }
+                            }
+                          }}
+                          className="bg-primary text-white px-4 py-2 rounded-md shadow-sm transition hover:shadow-md hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/30"
+                        >
+                          {modalEditingPagoId ? "Guardar cambios" : "Guardar"}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-
-                <div className="flex justify-end gap-2 mt-2">
-                  <Button variant="ghost" onClick={closeModal} className="text-gray-600">
-                    Cancelar
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      if (modalContratoId) {
-                        if (modalEditingPagoId) {
-                          // save edits
-                          handleSaveModal(modalEditingPagoId, modalContratoId, modalForm);
-                        } else {
-                          handleAgregarPago(modalContratoId, modalForm);
-                        }
-                      }
-                    }}
-                    className="bg-primary text-white"
-                  >
-                    {modalEditingPagoId ? "Guardar cambios" : "Guardar"}
-                  </Button>
-                </div>
-              </div>
             </div>
           </div>
         )}

@@ -141,3 +141,16 @@ button:focus-visible {
     @apply bg-background text-foreground;
   }
 }
+
+/* Ensure react-datepicker popper appears above modals */
+.react-datepicker-popper,
+.react-datepicker,
+.react-datepicker__portal,
+.react-datepicker-wrapper {
+  z-index: 99999;
+}
+
+/* Lower z-index specifically for the Fecha de pago popper so the input can sit above it */
+.fecha-datepicker-popper {
+  z-index: 30; /* below the input's z-40 */
+}
