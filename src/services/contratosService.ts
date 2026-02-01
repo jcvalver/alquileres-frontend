@@ -1,23 +1,22 @@
-const API_URL = "http://localhost:4000/api/contratos";
+import { apiFetch } from "../lib/api";
 
 export const contratosService = {
   getAll: async () => {
-    const res = await fetch(API_URL);
+    const res = await apiFetch("/api/contratos");
     if (!res.ok) throw new Error("Error al obtener contratos");
     return res.json();
   },
 
   getById: async (id: bigint) => {
-    const res = await fetch(`${API_URL}/${id}`);
+    const res = await apiFetch(`/api/contratos/${id}`);
     if (!res.ok) throw new Error("Error al obtener contrato");
     return res.json();
   },
 
   create: async (contrato: any) => {
-    const res = await fetch(API_URL, {
+    const res = await apiFetch("/api/contratos", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(contrato, (key, value) =>
+      body: JSON.stringify(contrato, (_key, value) =>
             typeof value === "bigint" ? Number(value) : value,
             )
       });
@@ -26,10 +25,9 @@ export const contratosService = {
   },
 
   update: async (id: bigint, contrato: any) => {
-    const res = await fetch(`${API_URL}/${id}`, {
+    const res = await apiFetch(`/api/contratos/${id}`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(contrato, (key, value) =>
+      body: JSON.stringify(contrato, (_key, value) =>
       typeof value === "bigint" ? Number(value) : value,
       )
     });
@@ -38,7 +36,7 @@ export const contratosService = {
   },
 
   remove: async (id: bigint) => {
-    const res = await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+    const res = await apiFetch(`/api/contratos/${id}`, { method: "DELETE" });
     if (!res.ok) throw new Error("Error al eliminar contrato");
     return res.json();
   },

@@ -8,7 +8,7 @@ export default function Sidebar() {
     { to: "/inquilinos", label: "Inquilinos" },
     { to: "/contratos", label: "Contratos" },
     { to: "/pagos", label: "Pagos" },
-    { to: "/reportes", label: "Reportes" },
+  //  { to: "/reportes", label: "Reportes" },
   ];
 
   return (

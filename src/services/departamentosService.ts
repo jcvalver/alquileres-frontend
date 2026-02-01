@@ -1,52 +1,36 @@
 // src/services/departamentosService.ts
-
-const API_URL = "http://localhost:4000/api/departamentos";
-
-const getToken = () => localStorage.getItem("token");
+import { apiFetch } from "../lib/api";
 
 export const departamentosService = {
   async getAll() {
-    const res = await fetch(API_URL, {
-      headers: { Authorization: `Bearer ${getToken()}` },
-    });
+    const res = await apiFetch("/api/departamentos");
     return res.json();
   },
 
   async getById(id: string) {
-    const res = await fetch(`${API_URL}/${id}`, {
-      headers: { Authorization: `Bearer ${getToken()}` },
-    });
+    const res = await apiFetch(`/api/departamentos/${id}`);
     return res.json();
   },
 
   async create(data: any) {
-    const res = await fetch(API_URL, {
+    const res = await apiFetch("/api/departamentos", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${getToken()}`,
-      },
       body: JSON.stringify(data),
     });
     return res.json();
   },
 
   async update(id: string, data: any) {
-    const res = await fetch(`${API_URL}/${id}`, {
+    const res = await apiFetch(`/api/departamentos/${id}`, {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${getToken()}`,
-      },
       body: JSON.stringify(data),
     });
     return res.json();
   },
 
   async remove(id: string) {
-    const res = await fetch(`${API_URL}/${id}`, {
+    const res = await apiFetch(`/api/departamentos/${id}`, {
       method: "DELETE",
-      headers: { Authorization: `Bearer ${getToken()}` },
     });
     return res.json();
   },

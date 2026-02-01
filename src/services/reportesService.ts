@@ -1,26 +1,26 @@
-const API_URL = "http://localhost:4000"; // ajusta según tu backend
+import { apiFetch } from "../lib/api";
 
 export const reportesService = {
   getDashboard: async (params?: { inicio?: string; fin?: string }) => {
-    let url = `${API_URL}/reportes/dashboard`;
+    let path = `/api/reportes/dashboard`;
     if (params?.inicio && params?.fin) {
-      url += `?inicio=${params.inicio}&fin=${params.fin}`;
+      path += `?inicio=${params.inicio}&fin=${params.fin}`;
     }
-    const res = await fetch(url);
+    const res = await apiFetch(path);
     return res.json();
   },
 
   getPagosAtrasados: async (params?: { inicio?: string; fin?: string }) => {
-    let url = `${API_URL}/reportes/pagos-atrasados`;
+    let path = `/api/reportes/pagos-atrasados`;
     if (params?.inicio && params?.fin) {
-      url += `?inicio=${params.inicio}&fin=${params.fin}`;
+      path += `?inicio=${params.inicio}&fin=${params.fin}`;
     }
-    const res = await fetch(url);
+    const res = await apiFetch(path);
     return res.json();
   },
 
   getContratosActivos: async () => {
-    const res = await fetch(`${API_URL}/reportes/contratos-activos`);
+    const res = await apiFetch(`/api/reportes/contratos-activos`);
     return res.json();
   },
 };

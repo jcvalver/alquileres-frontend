@@ -1,19 +1,13 @@
-const API_URL = "http://localhost:4000/api/estadospago"; // Ajusta si tu backend corre en otro puerto
-
-const getToken = () => localStorage.getItem("token");
+import { apiFetch } from "../lib/api";
 
 export const estadosPagoService = {
   async getAll() {
-    const res = await fetch(API_URL, {
-      headers: { Authorization: `Bearer ${getToken()}` },
-    });
+    const res = await apiFetch("/api/estadospago");
     return res.json();
   },
 
   async getById(id: string) {
-    const res = await fetch(`${API_URL}/${id}`, {
-      headers: { Authorization: `Bearer ${getToken()}` },
-    });
+    const res = await apiFetch(`/api/estadospago/${id}`);
     return res.json();
   },
 

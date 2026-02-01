@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { motion, AnimatePresence } from "framer-motion";
@@ -10,7 +10,8 @@ import {
   SelectValue,
 } from "../components/ui/select";
 import { cn } from "../lib/utils"; // utilidad de shadcn para combinar clases
-import { XCircle, Home, Wrench, Zap, Download, Eye, Copy, FileText, MinusCircle } from "lucide-react";
+import { XCircle, Home, Wrench, Zap, Download, Eye, Copy, FileText } from "lucide-react";
+import { API_BASE_URL } from "../config/env";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { es } from "date-fns/locale";
@@ -70,7 +71,7 @@ export default function PagosPorContrato() {
     { [contratoId: number]: number | "all" }
   >({});
 
-  const API_URL = "http://localhost:4000";
+  const API_URL = API_BASE_URL;
 
   // Limits for uploads
   const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -461,21 +462,6 @@ export default function PagosPorContrato() {
     const i = Math.floor(Math.log(bytes) / Math.log(1024));
     const v = bytes / Math.pow(1024, i);
     return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-  };
-
-  // Generate month options for periodo select (from pastYears before to futureYears after)
-  const generatePeriodOptions = (pastYears = 2, futureYears = 1) => {
-    const opts: string[] = [];
-    const now = new Date();
-    const startYear = now.getFullYear() - pastYears;
-    const endYear = now.getFullYear() + futureYears;
-    for (let y = endYear; y >= startYear; y--) {
-      for (let m = 11; m >= 0; m--) {
-        const mm = String(m + 1).padStart(2, "0");
-        opts.push(`${y}-${mm}`);
-      }
-    }
-    return opts;
   };
 
   // 🔹 Cargar pagos agrupados

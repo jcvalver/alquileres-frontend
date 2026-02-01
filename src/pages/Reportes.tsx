@@ -10,7 +10,6 @@ const COLORS = ["#4F46E5", "#EF4444"];
 export default function Reportes() {
   const [dashboard, setDashboard] = useState<any>(null);
   const [pagosAtrasados, setPagosAtrasados] = useState<any[]>([]);
-  const [contratosActivos, setContratosActivos] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   // filtros
@@ -27,7 +26,8 @@ export default function Reportes() {
       ]);
       setDashboard(dash);
       setPagosAtrasados(atrasados);
-      setContratosActivos(activos);
+      // activos is currently only reflected via dashboard totals/graph; keep call for backend warm-up.
+      void activos;
     } catch (err) {
       console.error("Error cargando reportes:", err);
     } finally {
@@ -140,7 +140,7 @@ export default function Reportes() {
               dataKey="value"
               label
             >
-              {contratosData.map((entry, index) => (
+              {contratosData.map((_entry, index) => (
                 <Cell key={index} fill={COLORS[index % COLORS.length]} />
               ))}
             </Pie>

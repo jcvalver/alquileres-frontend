@@ -12,11 +12,25 @@ dist
 dist-ssr
 *.local
 
+# Env files (keep examples)
+.env
+.env.*
+!.env.example
+
+# Optional cache folders
+.vite
+.turbo
+.cache
+
+# Netlify
+.netlify
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
