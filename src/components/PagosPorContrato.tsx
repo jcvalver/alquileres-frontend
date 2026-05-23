@@ -12,6 +12,8 @@ import {
 import { cn } from "../lib/utils"; // utilidad de shadcn para combinar clases
 import { XCircle, Home, Wrench, Zap, Download, Eye, Copy, FileText } from "lucide-react";
 import { API_BASE_URL } from "../config/env";
+import { canWrite } from "../lib/auth";
+import { apiFetch } from "../lib/api";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { es } from "date-fns/locale";
@@ -73,6 +75,8 @@ export default function PagosPorContrato() {
 
   const API_URL = API_BASE_URL;
 
+  const writeEnabled = canWrite();
+
   // Limits for uploads
   const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
@@ -91,6 +95,19 @@ export default function PagosPorContrato() {
 
   const [downloadingIds, setDownloadingIds] = useState<number[]>([]);
   const [downloadingReciboIds, setDownloadingReciboIds] = useState<number[]>([]);
+
+  const httpErrorMessage = async (
+    res: Response,
+    action: string,
+    opts: { forbiddenMessage?: string } = {}
+  ) => {
+    const text = await res.text().catch(() => "");
+    if (res.status === 401) {
+      return "Tu sesión expiró. Volvé a iniciar sesión.";
+    }
+    if (res.status === 403) return opts.forbiddenMessage ?? "No tenés permisos.";
+    return `${action} (${res.status})${text ? `: ${text}` : ""}`;
+  };
 
   // ...existing code...
 
@@ -193,7 +210,7 @@ export default function PagosPorContrato() {
     const contrato = data.find((c) => c.contrato_id === contratoId);
     const pagoOriginal = contrato?.pagos.find((p) => p.id === pagoId);
     if (!pagoOriginal) {
-      alert("Pago original no encontrado");
+      showToast("Pago original no encontrado", "error");
       return;
     }
 
@@ -217,7 +234,7 @@ export default function PagosPorContrato() {
     try {
       // Extra validation: block save if inline errors exist
       if ((form as any).comprobante_error || (form as any).recibo_error) {
-        alert('Corrige los errores en los archivos adjuntos antes de guardar');
+        showToast("Corrige los errores en los archivos adjuntos antes de guardar", "error");
         return;
       }
 
@@ -247,9 +264,9 @@ export default function PagosPorContrato() {
         if (form.comprobante_file) fd.append("comprobante", form.comprobante_file);
         if (form.recibo_file) fd.append("recibo", form.recibo_file);
 
-        res = await fetch(`${API_URL}/api/pagos/${pagoId}`, { method: "PUT", body: fd });
+  res = await apiFetch(`/api/pagos/${pagoId}`, { method: "PUT", body: fd });
       } else {
-        res = await fetch(`${API_URL}/api/pagos/${pagoId}`, {
+        res = await apiFetch(`/api/pagos/${pagoId}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -257,8 +274,11 @@ export default function PagosPorContrato() {
       }
 
       if (!res.ok) {
-        const text = await res.text().catch(() => "");
-        throw new Error(`Error al actualizar pago: ${res.status} ${text}`);
+        throw new Error(
+          await httpErrorMessage(res, "Error al actualizar pago", {
+            forbiddenMessage: "No tenés permisos para actualizar pagos.",
+          })
+        );
       }
 
   const actualizado = await res.json();
@@ -313,7 +333,7 @@ export default function PagosPorContrato() {
       setModalEditingPagoId(null);
     } catch (err: any) {
       console.error("Error en handleSaveModal:", err);
-      alert("Error al guardar cambios: " + (err.message || "desconocido"));
+      showToast(err?.message ? String(err.message) : "Error al guardar cambios", "error");
     }
   };
 
@@ -466,7 +486,7 @@ export default function PagosPorContrato() {
 
   // 🔹 Cargar pagos agrupados
   useEffect(() => {
-    fetch(`${API_URL}/api/pagos/agrupados`)
+    apiFetch(`/api/pagos/agrupados`)
       .then((res) => res.json())
       .then((raw: ContratoPagos[]) => {
         // Normalizar comprobante_url en los datos iniciales para evitar que
@@ -487,7 +507,7 @@ export default function PagosPorContrato() {
 
   // 🔹 Cargar estados de pago
   useEffect(() => {
-    fetch(`${API_URL}/api/estadosPago`)
+    apiFetch(`/api/estadosPago`)
       .then((res) => res.json())
       .then(setEstados)
       .catch(console.error);
@@ -495,7 +515,7 @@ export default function PagosPorContrato() {
 
    // 🔹 Cargar tipos de pago (puede filtrar por contrato en backend; aquí traemos todos)
   useEffect(() => {
-    fetch(`${API_URL}/api/tiposPago`)
+    apiFetch(`/api/tiposPago`)
       .then((res) => res.json())
       .then((list: TipoPago[]) => setTipos(list || []))
       .catch(console.error);
@@ -503,18 +523,22 @@ export default function PagosPorContrato() {
 
   // 🔹 Agregar nuevo pago
   const handleAgregarPago = async (contratoId: number, form?: Partial<Pago>) => {
+    if (!writeEnabled) {
+      showToast("Solo lectura: no tenés permisos para crear pagos", "error");
+      return;
+    }
     const pago = (form as any) ?? nuevoPago[contratoId];
     // establecer un monto esperado por defecto si no viene
     pago.monto_esperado = pago.monto_esperado ?? 1000;
 
     if (!pago?.periodo || pago.monto_pagado === undefined || !pago?.fecha_pago) {
-      alert("Completa al menos periodo, monto o fecha de pago");
+      showToast("Completa al menos periodo, monto o fecha de pago", "error");
       return;
     }
 
     // Extra validation: if inline errors exist, block submit
     if ((form as any)?.comprobante_error || (form as any)?.recibo_error) {
-      alert("Corrige los errores en los archivos adjuntos antes de guardar");
+      showToast("Corrige los errores en los archivos adjuntos antes de guardar", "error");
       return;
     }
 
@@ -552,12 +576,12 @@ export default function PagosPorContrato() {
         if (pago.comprobante_file) fd.append("comprobante", pago.comprobante_file);
         if (pago.recibo_file) fd.append("recibo", pago.recibo_file);
 
-        res = await fetch(`${API_URL}/api/pagos`, {
+        res = await apiFetch(`/api/pagos`, {
           method: "POST",
           body: fd,
         });
       } else {
-        res = await fetch(`${API_URL}/api/pagos`, {
+        res = await apiFetch(`/api/pagos`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -574,7 +598,13 @@ export default function PagosPorContrato() {
         });
       }
 
-  if (!res.ok) throw new Error("Error al agregar pago");
+  if (!res.ok) {
+        throw new Error(
+          await httpErrorMessage(res, "Error al agregar pago", {
+            forbiddenMessage: "No tenés permisos para registrar pagos.",
+          })
+        );
+      }
 
   const pagoCreado = await res.json();
   const estadoCreado = estados.find((e) => e.id === pagoCreado.estado_id);
@@ -624,11 +654,15 @@ export default function PagosPorContrato() {
   showToast("Pago agregado correctamente", "success");
     } catch (error: any) {
       console.error("Error en handleAgregarPago:", error);
-      alert("Error al agregar el pago: " + (error.message || "desconocido"));
+      showToast(error?.message ? String(error.message) : "Error al agregar el pago", "error");
     }
   };
 
   const openModalForContrato = (contratoId: number) => {
+    if (!writeEnabled) {
+      showToast("Solo lectura", "error");
+      return;
+    }
     const availableForContrato = tipos.filter(
       (t) => !t.contrato_id || t.contrato_id === contratoId
     );
@@ -640,6 +674,10 @@ export default function PagosPorContrato() {
   };
 
   const openEditModal = (p: Pago, contratoId: number) => {
+    if (!writeEnabled) {
+      showToast("Solo lectura", "error");
+      return;
+    }
     const availableForContrato = tipos.filter(
       (t) => !t.contrato_id || t.contrato_id === contratoId
     );
@@ -685,8 +723,12 @@ export default function PagosPorContrato() {
 
   // 🔹 Eliminar pago
   const handleEliminarPago = async (pagoId: number, contratoId: number) => {
+    if (!writeEnabled) {
+      showToast("Solo lectura: no tenés permisos para eliminar pagos", "error");
+      return;
+    }
     if (!confirm("¿Seguro que deseas eliminar este pago?")) return;
-    const res = await fetch(`${API_URL}/api/pagos/${pagoId}`, {
+    const res = await apiFetch(`/api/pagos/${pagoId}`, {
       method: "DELETE",
     });
     if (res.ok) {
@@ -698,7 +740,12 @@ export default function PagosPorContrato() {
         )
       );
     } else {
-      alert("Error al eliminar pago");
+      showToast(
+        await httpErrorMessage(res, "Error al eliminar pago", {
+          forbiddenMessage: "No tenés permisos para eliminar pagos.",
+        }),
+        "error"
+      );
     }
   };
 
@@ -1035,12 +1082,14 @@ export default function PagosPorContrato() {
 
                         {/* Botón a la derecha, alineado con las tabs */}
                         <div className="flex-shrink-0">
-                          <Button
-                            onClick={() => openModalForContrato(contratoId)}
-                            className="bg-primary text-white px-3 py-1 rounded-md shadow-sm hover:shadow-md transition hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/25"
-                          >
-                            ➕
-                          </Button>
+                          {writeEnabled && (
+                            <Button
+                              onClick={() => openModalForContrato(contratoId)}
+                              className="bg-primary text-white px-3 py-1 rounded-md shadow-sm hover:shadow-md transition hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/25"
+                            >
+                              ➕
+                            </Button>
+                          )}
                         </div>
                       </div>
 
@@ -1145,31 +1194,35 @@ export default function PagosPorContrato() {
                                         <Eye className="w-4 h-4" />
                                       </Button>
 
-                                      <Button
-                                        size="sm"
-                                        onClick={() => openEditModal(p, contrato.contrato_id)}
-                                        className="opacity-100"
-                                        title="Editar pago"
-                                        aria-label="Editar pago"
-                                      >
-                                        ✏️
-                                      </Button>
+                                      {writeEnabled && (
+                                        <>
+                                          <Button
+                                            size="sm"
+                                            onClick={() => openEditModal(p, contrato.contrato_id)}
+                                            className="opacity-100"
+                                            title="Editar pago"
+                                            aria-label="Editar pago"
+                                          >
+                                            ✏️
+                                          </Button>
 
-                                    <Button
-                                      size="sm"
-                                      variant="destructive"
-                                      className="shadow-sm hover:shadow-md focus:outline-none focus:ring-2 focus:ring-red-200"
-                                      onClick={() =>
-                                        handleEliminarPago(
-                                          p.id,
-                                          contrato.contrato_id
-                                        )
-                                      }
-                                      title="Eliminar pago"
-                                      aria-label="Eliminar pago"
-                                    >
-                                      🗑️
-                                    </Button>
+                                          <Button
+                                            size="sm"
+                                            variant="destructive"
+                                            className="shadow-sm hover:shadow-md focus:outline-none focus:ring-2 focus:ring-red-200"
+                                            onClick={() =>
+                                              handleEliminarPago(
+                                                p.id,
+                                                contrato.contrato_id
+                                              )
+                                            }
+                                            title="Eliminar pago"
+                                            aria-label="Eliminar pago"
+                                          >
+                                            🗑️
+                                          </Button>
+                                        </>
+                                      )}
                                   </td>
                                 </tr>
                               );
@@ -1516,6 +1569,7 @@ export default function PagosPorContrato() {
                             }
                           }}
                           className="bg-primary text-white px-4 py-2 rounded-md shadow-sm transition hover:shadow-md hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/30"
+                          disabled={!writeEnabled}
                         >
                           {modalEditingPagoId ? "Guardar cambios" : "Guardar"}
                         </Button>

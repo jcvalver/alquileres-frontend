@@ -12,6 +12,17 @@ export const authHeaders = (): HeadersInit => {
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
+export const redirectToLogin = () => {
+  try {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+  } catch {
+    // ignore
+  }
+  // Evitar dependencia del router en helpers
+  window.location.href = "/login";
+};
+
 export async function apiFetch(input: string, init: RequestInit = {}) {
   const url = buildApiUrl(input);
   const headers = new Headers(init.headers);
@@ -29,11 +40,32 @@ export async function apiFetch(input: string, init: RequestInit = {}) {
     Object.entries(auth).forEach(([k, v]) => headers.set(k, String(v)));
   }
 
+  const method = (init.method || "GET").toUpperCase();
+  const t0 = performance.now();
+  const isPagosEndpoint = typeof url === "string" && url.includes("/api/pagos");
+  if (isPagosEndpoint) {
+    console.debug(`[pagos] -> ${method} ${url}`);
+  }
+
   const res = await fetch(url, { ...init, headers });
+
+  if (isPagosEndpoint) {
+    const ms = Math.round(performance.now() - t0);
+    console.debug(`[pagos] <- ${method} ${url} ${res.status} (${ms}ms)`);
+  }
 
   // Auto-logout on 401
   if (res.status === 401) {
-    localStorage.removeItem("token");
+    try {
+      const { clearAuth } = await import("./auth");
+      clearAuth();
+    } catch {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+    }
+
+    // Redirigir al login un poquito después para dejar que el UI muestre el toast
+    setTimeout(() => redirectToLogin(), 300);
   }
 
   return res;

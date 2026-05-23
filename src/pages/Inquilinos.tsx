@@ -17,7 +17,7 @@ export default function Inquilinos() {
   const fetchInquilinos = async () => {
     setLoading(true);
     const data = await inquilinosService.getAll();
-    setInquilinos(data);
+    setInquilinos(Array.isArray(data) ? data : []);
     setLoading(false);
   };
 

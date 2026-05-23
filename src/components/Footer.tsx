@@ -22,7 +22,7 @@ export default function Footer({ fixed = false, variant = "default" }: FooterPro
   return (
     <footer className={outer}>
       <div className={`max-w-6xl mx-auto ${innerPadding} flex items-center justify-between gap-3 overflow-x-auto`}> 
-        <div className="text-sm text-gray-600 whitespace-nowrap">© {year} VALVIA · Todos los derechos reservados.</div>
+        <div className="text-sm text-gray-600 whitespace-nowrap">© {year} VALVIA· Todos los derechos reservados.</div>
 
         <div className="flex items-center gap-4 text-sm text-gray-500 whitespace-nowrap">
           <a href="#" className="hover:underline">Política de privacidad</a>

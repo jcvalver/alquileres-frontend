@@ -1,11 +1,14 @@
 import { NavLink } from "react-router-dom";
+import { getRole } from "../lib/auth";
 
 export default function Sidebar() {
+  const rol = getRole();
+
   const links = [
     { to: "/dashboard", label: "Dashboard" },
-    { to: "/usuarios", label: "Usuarios" },
+    ...(rol === "inquilino" ? [] : [{ to: "/usuarios", label: "Usuarios" }]),
     { to: "/departamentos", label: "Departamentos" },
-    { to: "/inquilinos", label: "Inquilinos" },
+    ...(rol === "inquilino" ? [] : [{ to: "/inquilinos", label: "Inquilinos" }]),
     { to: "/contratos", label: "Contratos" },
     { to: "/pagos", label: "Pagos" },
   //  { to: "/reportes", label: "Reportes" },

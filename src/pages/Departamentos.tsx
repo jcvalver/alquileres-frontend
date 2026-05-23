@@ -1,6 +1,7 @@
 // src/pages/Departamentos.tsx
 import { useEffect, useState } from "react";
 import { departamentosService } from "../services/departamentosService";
+import { canWrite, getRole } from "../lib/auth";
 
 interface Departamento {
   id: string;
@@ -12,20 +13,51 @@ interface Departamento {
 
 export default function Departamentos() {
   const [departamentos, setDepartamentos] = useState<Departamento[]>([]);
+  const [miDepartamento, setMiDepartamento] = useState<Departamento | null>(null);
   const [form, setForm] = useState<Partial<Departamento>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [error, setError] = useState<string>("");
+
+  const rol = getRole();
+  const writeEnabled = canWrite();
 
   useEffect(() => {
-    loadDepartamentos();
+    if (rol === "inquilino") {
+      loadMiDepartamento();
+    } else {
+      loadDepartamentos();
+    }
   }, []);
 
   const loadDepartamentos = async () => {
-    const data = await departamentosService.getAll();
-    setDepartamentos(data);
+    try {
+      setError("");
+      const data = await departamentosService.getAll();
+      setDepartamentos(data);
+    } catch (e: any) {
+      setError(e?.message || "No se pudieron cargar los departamentos");
+    }
+  };
+
+  const loadMiDepartamento = async () => {
+    try {
+      setError("");
+      const dep = await departamentosService.getMiActual();
+      // Si backend responde {message: ...} en lugar de objeto dep
+      if (dep?.message) {
+        setMiDepartamento(null);
+        setError(dep.message);
+        return;
+      }
+      setMiDepartamento(dep);
+    } catch (e: any) {
+      setError(e?.message || "No se pudo cargar tu departamento actual");
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!writeEnabled) return;
     if (editingId) {
       await departamentosService.update(editingId, form);
     } else {
@@ -42,6 +74,7 @@ export default function Departamentos() {
   };
 
   const handleDelete = async (id: string) => {
+    if (!writeEnabled) return;
     await departamentosService.remove(id);
     loadDepartamentos();
   };
@@ -49,6 +82,41 @@ export default function Departamentos() {
   return (
     <div className="p-6">
       <h1 className="text-2xl font-bold mb-4">Departamentos</h1>
+
+      {error && (
+        <div className="mb-4 rounded border border-red-200 bg-red-50 p-3 text-red-700">
+          {error}
+        </div>
+      )}
+
+      {/* Vista inquilino: solo lectura */}
+      {rol === "inquilino" ? (
+        <div className="border rounded shadow-sm p-4 bg-white">
+          {miDepartamento ? (
+            <div className="space-y-2">
+              <div>
+                <div className="text-sm text-gray-500">Nombre</div>
+                <div className="font-semibold">{miDepartamento.nombre}</div>
+              </div>
+              <div>
+                <div className="text-sm text-gray-500">Dirección</div>
+                <div>{miDepartamento.direccion}</div>
+              </div>
+              <div>
+                <div className="text-sm text-gray-500">Descripción</div>
+                <div>{miDepartamento.descripcion}</div>
+              </div>
+              <div>
+                <div className="text-sm text-gray-500">Precio mensual</div>
+                <div>${miDepartamento.precio_mensual}</div>
+              </div>
+            </div>
+          ) : (
+            <div className="text-gray-700">No hay departamento actual para mostrar.</div>
+          )}
+        </div>
+      ) : (
+        <>
 
       {/* Formulario */}
       <form
@@ -133,6 +201,8 @@ export default function Departamentos() {
           ))}
         </tbody>
       </table>
+        </>
+      )}
     </div>
   );
 }

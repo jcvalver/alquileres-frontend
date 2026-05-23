@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Footer from "../components/Footer";
+import { setUser } from "../lib/auth";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -27,6 +28,8 @@ export default function Login() {
 
       const data = await res.json();
       localStorage.setItem("token", data.token);
+      // Persist user (role-aware UI)
+      setUser(data.user ?? null);
       navigate("/dashboard");
     } catch (err) {
       setError("Error de conexión con el servidor");
