@@ -9,6 +9,7 @@ interface Departamento {
   direccion: string;
   descripcion: string;
   precio_mensual: number;
+  tiene_contrato_activo?: boolean;
 }
 
 export default function Departamentos() {
@@ -110,6 +111,16 @@ export default function Departamentos() {
                 <div className="text-sm text-gray-500">Precio mensual</div>
                 <div>${miDepartamento.precio_mensual}</div>
               </div>
+              <div>
+                <div className="text-sm text-gray-500">Contrato</div>
+                <span className={`inline-block px-2 py-0.5 rounded text-xs font-semibold ${
+                  miDepartamento.tiene_contrato_activo
+                    ? "bg-green-100 text-green-700"
+                    : "bg-red-100 text-red-700"
+                }`}>
+                  {miDepartamento.tiene_contrato_activo ? "Activo" : "Sin contrato activo"}
+                </span>
+              </div>
             </div>
           ) : (
             <div className="text-gray-700">No hay departamento actual para mostrar.</div>
@@ -173,6 +184,7 @@ export default function Departamentos() {
             <th className="border px-4 py-2">Descripción</th>
             <th className="border px-4 py-2">Dirección</th>
             <th className="border px-4 py-2">Precio</th>
+            <th className="border px-4 py-2">Contrato</th>
             <th className="border px-4 py-2">Acciones</th>
           </tr>
         </thead>
@@ -183,6 +195,15 @@ export default function Departamentos() {
               <td className="border px-4 py-2">{dep.descripcion}</td>
               <td className="border px-4 py-2">{dep.direccion}</td>
               <td className="border px-4 py-2">{dep.precio_mensual}</td>
+              <td className="border px-4 py-2">
+                <span className={`inline-block px-2 py-0.5 rounded text-xs font-semibold ${
+                  dep.tiene_contrato_activo
+                    ? "bg-green-100 text-green-700"
+                    : "bg-red-100 text-red-700"
+                }`}>
+                  {dep.tiene_contrato_activo ? "Activo" : "Sin contrato"}
+                </span>
+              </td>
               <td className="border px-4 py-2 space-x-2">
                 <button
                   onClick={() => handleEdit(dep)}
