@@ -311,11 +311,15 @@ export default function Departamentos() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Dirección</label>
+                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">
+                    Dirección
+                    <span className="ml-1 normal-case text-gray-400">({(form.direccion || "").length}/100)</span>
+                  </label>
                   <input
                     type="text"
                     value={form.direccion || ""}
                     onChange={(e) => setForm({ ...form, direccion: e.target.value })}
+                    maxLength={100}
                     className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                     required
                   />
