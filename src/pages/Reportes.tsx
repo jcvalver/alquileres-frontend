@@ -1,154 +1,356 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { reportesService } from "../services/reportesService";
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, Legend
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
 } from "recharts";
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 
-const COLORS = ["#4F46E5", "#EF4444"];
+type PagoPeriodo = {
+  id: string;
+  periodo: string;
+  monto_esperado: number;
+  monto_pagado: number;
+  estados_pago: { nombre: string } | null;
+  tipos_pago: { nombre: string } | null;
+  contratos: {
+    inquilinos: { nombre: string; apellido: string } | null;
+    departamentos: { nombre: string } | null;
+  } | null;
+};
+
+type EvolucionItem = {
+  label: string;
+  esperado: number;
+  pagado: number;
+};
+
+const MESES = [
+  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+];
+
+function formatMoney(n: number) {
+  return n.toLocaleString("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
+}
+
+function formatPeriodo(iso: string) {
+  const d = new Date(iso);
+  return d.toLocaleDateString("es-AR", { month: "short", year: "numeric" });
+}
+
+function estadoBadgeClass(nombre: string) {
+  const n = nombre.toLowerCase();
+  if (n.includes("pagado")) return "bg-green-100 text-green-700";
+  if (n.includes("pendiente")) return "bg-yellow-100 text-yellow-700";
+  if (n.includes("atraso") || n.includes("atrasado")) return "bg-red-100 text-red-700";
+  return "bg-gray-100 text-gray-700";
+}
 
 export default function Reportes() {
-  const [dashboard, setDashboard] = useState<any>(null);
-  const [pagosAtrasados, setPagosAtrasados] = useState<any[]>([]);
+  const hoy = new Date();
+  const [year, setYear] = useState(hoy.getFullYear());
+  const [month, setMonth] = useState(hoy.getMonth() + 1);
+  const [pagos, setPagos] = useState<PagoPeriodo[]>([]);
+  const [atrasados, setAtrasados] = useState<PagoPeriodo[]>([]);
+  const [evolucion, setEvolucion] = useState<EvolucionItem[]>([]);
   const [loading, setLoading] = useState(true);
-
-  // filtros
-  const [inicio, setInicio] = useState("");
-  const [fin, setFin] = useState("");
-
-  async function fetchData(params?: { inicio?: string; fin?: string }) {
-    try {
-      setLoading(true);
-      const [dash, atrasados, activos] = await Promise.all([
-        reportesService.getDashboard(params),
-        reportesService.getPagosAtrasados(params),
-        reportesService.getContratosActivos(),
-      ]);
-      setDashboard(dash);
-      setPagosAtrasados(atrasados);
-      // activos is currently only reflected via dashboard totals/graph; keep call for backend warm-up.
-      void activos;
-    } catch (err) {
-      console.error("Error cargando reportes:", err);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    let cancelled = false;
+    setLoading(true);
+    setError("");
+    Promise.all([
+      reportesService.getPagosPorPeriodo(year, month),
+      reportesService.getPagosAtrasados(),
+      reportesService.getEvolucion(6),
+    ])
+      .then(([p, a, e]) => {
+        if (cancelled) return;
+        setPagos(p);
+        setAtrasados(a);
+        setEvolucion(e);
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        setError(e?.message || "Error al cargar reportes");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [year, month]);
 
-  const aplicarFiltro = () => {
-    if (inicio && fin) {
-      fetchData({ inicio, fin });
-    }
-  };
+  const totalEsperado = pagos.reduce((s, p) => s + p.monto_esperado, 0);
+  const totalCobrado = pagos.reduce((s, p) => s + p.monto_pagado, 0);
+  const totalPendiente = totalEsperado - totalCobrado;
+  const porcentaje = totalEsperado > 0 ? Math.round((totalCobrado / totalEsperado) * 100) : 0;
 
-  if (loading) return <p className="p-6">Cargando reportes...</p>;
+  // Agrupar por tipo de pago
+  const porTipo = Object.values(
+    pagos.reduce((acc: Record<string, { nombre: string; esperado: number; cobrado: number }>, p) => {
+      const tipo = p.tipos_pago?.nombre ?? "Sin tipo";
+      if (!acc[tipo]) acc[tipo] = { nombre: tipo, esperado: 0, cobrado: 0 };
+      acc[tipo].esperado += p.monto_esperado;
+      acc[tipo].cobrado += p.monto_pagado;
+      return acc;
+    }, {})
+  );
 
-  const pagosData = pagosAtrasados.map((pago) => ({
-    inquilino: `${pago.contratos.inquilinos.nombre} ${pago.contratos.inquilinos.apellido}`,
-    monto: Number(pago.monto_esperado),
-  }));
+  const yearOptions = Array.from({ length: 4 }, (_, i) => hoy.getFullYear() - 1 + i);
 
-  const contratosData = [
-    { name: "Activos", value: dashboard?.totalContratosActivos || 0 },
-    {
-      name: "No activos",
-      value: (dashboard?.totalContratos || 0) - (dashboard?.totalContratosActivos || 0),
-    },
-  ];
+  if (loading) return <div className="p-6 text-sm text-gray-500">Cargando reportes...</div>;
+  if (error) return <div className="p-6 text-sm text-red-600">{error}</div>;
 
   return (
-    <div className="p-6 space-y-8">
-      <h1 className="text-2xl font-bold text-primary">📊 Reportes</h1>
+    <div className="p-6 space-y-8 max-w-6xl">
 
-      {/* filtros */}
-      <div className="bg-white shadow rounded p-4 flex flex-col md:flex-row items-center gap-4">
-        <div>
-          <label className="block text-sm font-medium">Inicio</label>
-          <input
-            type="date"
-            value={inicio}
-            onChange={(e) => setInicio(e.target.value)}
-            className="border rounded px-2 py-1"
-          />
+      {/* ── Header + selector de período ── */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold text-gray-800">Reportes</h1>
+        <div className="flex gap-3 items-center">
+          <select
+            value={month}
+            onChange={(e) => setMonth(Number(e.target.value))}
+            className="border rounded px-3 py-1.5 text-sm"
+          >
+            {MESES.map((m, i) => (
+              <option key={i + 1} value={i + 1}>{m}</option>
+            ))}
+          </select>
+          <select
+            value={year}
+            onChange={(e) => setYear(Number(e.target.value))}
+            className="border rounded px-3 py-1.5 text-sm"
+          >
+            {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
         </div>
-        <div>
-          <label className="block text-sm font-medium">Fin</label>
-          <input
-            type="date"
-            value={fin}
-            onChange={(e) => setFin(e.target.value)}
-            className="border rounded px-2 py-1"
-          />
-        </div>
-        <button
-          onClick={aplicarFiltro}
-          className="bg-primary text-white px-4 py-2 rounded hover:bg-primary-dark"
-        >
-          Aplicar filtro
-        </button>
       </div>
 
-      {/* Dashboard Cards */}
-      {dashboard && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-white shadow rounded p-4">
-            <h2 className="font-semibold">Contratos activos</h2>
-            <p className="text-2xl">{dashboard.totalContratosActivos}</p>
-          </div>
-          <div className="bg-white shadow rounded p-4">
-            <h2 className="font-semibold">Pagos pendientes</h2>
-            <p className="text-2xl">{dashboard.totalPagosPendientes}</p>
-          </div>
-          <div className="bg-white shadow rounded p-4">
-            <h2 className="font-semibold">Pagos atrasados</h2>
-            <p className="text-2xl">{dashboard.totalPagosAtrasados}</p>
-          </div>
-        </div>
-      )}
-
-      {/* Gráfico de barras */}
-      <div className="bg-white shadow rounded p-6">
-        <h2 className="font-bold mb-4">⚠️ Pagos atrasados por inquilino</h2>
-        {pagosData.length > 0 ? (
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={pagosData}>
-              <XAxis dataKey="inquilino" />
-              <YAxis />
-              <Tooltip />
-              <Bar dataKey="monto" fill="#EF4444" />
-            </BarChart>
-          </ResponsiveContainer>
-        ) : (
-          <p>No hay pagos atrasados 🎉</p>
-        )}
+      {/* ── KPI cards ── */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Card className="bg-blue-50">
+          <CardHeader className="pb-1">
+            <CardTitle className="text-xs text-gray-500 uppercase tracking-wide">Esperado</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-bold text-blue-600">{formatMoney(totalEsperado)}</p>
+            <p className="text-xs text-gray-400">{pagos.length} pago{pagos.length !== 1 ? "s" : ""}</p>
+          </CardContent>
+        </Card>
+        <Card className="bg-green-50">
+          <CardHeader className="pb-1">
+            <CardTitle className="text-xs text-gray-500 uppercase tracking-wide">Cobrado</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-bold text-green-600">{formatMoney(totalCobrado)}</p>
+            <p className="text-xs text-gray-400">{porcentaje}% del esperado</p>
+          </CardContent>
+        </Card>
+        <Card className={totalPendiente > 0 ? "bg-yellow-50" : "bg-gray-50"}>
+          <CardHeader className="pb-1">
+            <CardTitle className="text-xs text-gray-500 uppercase tracking-wide">Pendiente</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className={`text-2xl font-bold ${totalPendiente > 0 ? "text-yellow-600" : "text-gray-400"}`}>
+              {formatMoney(totalPendiente)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card className={atrasados.length > 0 ? "bg-red-50" : "bg-gray-50"}>
+          <CardHeader className="pb-1">
+            <CardTitle className="text-xs text-gray-500 uppercase tracking-wide">Atrasados</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className={`text-2xl font-bold ${atrasados.length > 0 ? "text-red-600" : "text-gray-400"}`}>
+              {atrasados.length}
+            </p>
+            <p className="text-xs text-gray-400">meses anteriores</p>
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Gráfico de pastel */}
-      <div className="bg-white shadow rounded p-6">
-        <h2 className="font-bold mb-4">📑 Contratos activos vs no activos</h2>
-        <ResponsiveContainer width="100%" height={300}>
-          <PieChart>
-            <Pie
-              data={contratosData}
-              cx="50%"
-              cy="50%"
-              outerRadius={100}
-              dataKey="value"
-              label
-            >
-              {contratosData.map((_entry, index) => (
-                <Cell key={index} fill={COLORS[index % COLORS.length]} />
-              ))}
-            </Pie>
-            <Tooltip />
-            <Legend />
-          </PieChart>
-        </ResponsiveContainer>
+      {/* ── Evolución + breakdown por tipo ── */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-sm font-semibold text-gray-700">
+              Evolución — Esperado vs Cobrado (últimos 6 meses)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {evolucion.length === 0 ? (
+              <p className="text-sm text-gray-400">Sin datos.</p>
+            ) : (
+              <ResponsiveContainer width="100%" height={180}>
+                <BarChart data={evolucion} barCategoryGap="30%">
+                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
+                  <Tooltip
+                    formatter={(value: number, name: string) => [
+                      formatMoney(value),
+                      name === "esperado" ? "Esperado" : "Cobrado",
+                    ]}
+                  />
+                  <Legend formatter={(v) => (v === "esperado" ? "Esperado" : "Cobrado")} />
+                  <Bar dataKey="esperado" fill="#93c5fd" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="pagado" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-semibold text-gray-700">
+              Por tipo — {MESES[month - 1]}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {porTipo.length === 0 ? (
+              <p className="text-sm text-gray-400">Sin pagos en el período.</p>
+            ) : (
+              <ul className="space-y-3">
+                {porTipo.map((t) => {
+                  const pct = t.esperado > 0 ? Math.round((t.cobrado / t.esperado) * 100) : 0;
+                  return (
+                    <li key={t.nombre}>
+                      <div className="flex justify-between text-xs text-gray-600 mb-0.5">
+                        <span className="capitalize">{t.nombre}</span>
+                        <span>
+                          {formatMoney(t.cobrado)}{" "}
+                          <span className="text-gray-400">/ {formatMoney(t.esperado)}</span>
+                        </span>
+                      </div>
+                      <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-indigo-500 rounded-full"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
+
+      {/* ── Tabla pagos del período ── */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm font-semibold text-gray-700">
+            Pagos — {MESES[month - 1]} {year}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="overflow-x-auto p-0">
+          {pagos.length === 0 ? (
+            <p className="text-sm text-gray-400 p-6">Sin pagos registrados para este período.</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
+                <tr>
+                  <th className="px-4 py-2 text-left">Departamento</th>
+                  <th className="px-4 py-2 text-left">Inquilino</th>
+                  <th className="px-4 py-2 text-left">Tipo</th>
+                  <th className="px-4 py-2 text-right">Esperado</th>
+                  <th className="px-4 py-2 text-right">Cobrado</th>
+                  <th className="px-4 py-2 text-center">Estado</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {pagos.map((p) => (
+                  <tr key={p.id} className="hover:bg-gray-50">
+                    <td className="px-4 py-2 font-medium">{p.contratos?.departamentos?.nombre ?? "—"}</td>
+                    <td className="px-4 py-2 text-gray-600">
+                      {p.contratos?.inquilinos
+                        ? `${p.contratos.inquilinos.nombre} ${p.contratos.inquilinos.apellido}`
+                        : "—"}
+                    </td>
+                    <td className="px-4 py-2 text-gray-500 capitalize">{p.tipos_pago?.nombre ?? "—"}</td>
+                    <td className="px-4 py-2 text-right">{formatMoney(p.monto_esperado)}</td>
+                    <td className="px-4 py-2 text-right">{formatMoney(p.monto_pagado)}</td>
+                    <td className="px-4 py-2 text-center">
+                      {p.estados_pago && (
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${estadoBadgeClass(p.estados_pago.nombre)}`}>
+                          {p.estados_pago.nombre}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="bg-gray-50 text-sm font-semibold border-t">
+                <tr>
+                  <td className="px-4 py-2" colSpan={3}>Total</td>
+                  <td className="px-4 py-2 text-right">{formatMoney(totalEsperado)}</td>
+                  <td className="px-4 py-2 text-right text-green-700">{formatMoney(totalCobrado)}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* ── Tabla pagos atrasados ── */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm font-semibold text-red-600">
+            Pagos atrasados ({atrasados.length})
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="overflow-x-auto p-0">
+          {atrasados.length === 0 ? (
+            <p className="text-sm text-gray-400 p-6">Sin pagos atrasados.</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
+                <tr>
+                  <th className="px-4 py-2 text-left">Departamento</th>
+                  <th className="px-4 py-2 text-left">Inquilino</th>
+                  <th className="px-4 py-2 text-left">Período</th>
+                  <th className="px-4 py-2 text-right">Deuda</th>
+                  <th className="px-4 py-2 text-center">Estado</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {atrasados.map((p) => (
+                  <tr key={p.id} className="hover:bg-red-50">
+                    <td className="px-4 py-2 font-medium">{p.contratos?.departamentos?.nombre ?? "—"}</td>
+                    <td className="px-4 py-2 text-gray-600">
+                      {p.contratos?.inquilinos
+                        ? `${p.contratos.inquilinos.nombre} ${p.contratos.inquilinos.apellido}`
+                        : "—"}
+                    </td>
+                    <td className="px-4 py-2 text-gray-500">{formatPeriodo(p.periodo)}</td>
+                    <td className="px-4 py-2 text-right font-semibold text-red-600">
+                      {formatMoney(p.monto_esperado - p.monto_pagado)}
+                    </td>
+                    <td className="px-4 py-2 text-center">
+                      {p.estados_pago && (
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${estadoBadgeClass(p.estados_pago.nombre)}`}>
+                          {p.estados_pago.nombre}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </CardContent>
+      </Card>
+
     </div>
   );
 }

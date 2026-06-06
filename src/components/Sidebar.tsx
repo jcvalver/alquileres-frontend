@@ -11,7 +11,7 @@ export default function Sidebar() {
     ...(rol === "inquilino" ? [] : [{ to: "/inquilinos", label: "Inquilinos" }]),
     { to: "/contratos", label: "Contratos" },
     { to: "/pagos", label: "Pagos" },
-  //  { to: "/reportes", label: "Reportes" },
+    ...(rol !== "inquilino" ? [{ to: "/reportes", label: "Reportes" }] : []),
   ];
 
   return (

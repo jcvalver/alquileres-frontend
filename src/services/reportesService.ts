@@ -1,21 +1,23 @@
 import { apiFetch } from "../lib/api";
 
 export const reportesService = {
-  getDashboard: async (params?: { inicio?: string; fin?: string }) => {
-    let path = `/api/reportes/dashboard`;
-    if (params?.inicio && params?.fin) {
-      path += `?inicio=${params.inicio}&fin=${params.fin}`;
-    }
-    const res = await apiFetch(path);
+  getDashboard: async () => {
+    const res = await apiFetch(`/api/reportes/dashboard`);
     return res.json();
   },
 
-  getPagosAtrasados: async (params?: { inicio?: string; fin?: string }) => {
-    let path = `/api/reportes/pagos-atrasados`;
-    if (params?.inicio && params?.fin) {
-      path += `?inicio=${params.inicio}&fin=${params.fin}`;
-    }
-    const res = await apiFetch(path);
+  getEvolucion: async (meses = 6) => {
+    const res = await apiFetch(`/api/reportes/evolucion?meses=${meses}`);
+    return res.json();
+  },
+
+  getPagosPorPeriodo: async (year: number, month: number) => {
+    const res = await apiFetch(`/api/reportes/pagos?year=${year}&month=${month}`);
+    return res.json();
+  },
+
+  getPagosAtrasados: async () => {
+    const res = await apiFetch(`/api/reportes/pagos-atrasados`);
     return res.json();
   },
 
