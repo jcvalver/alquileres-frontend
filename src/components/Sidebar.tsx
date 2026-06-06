@@ -5,8 +5,9 @@ export default function Sidebar() {
   const rol = getRole();
 
   const links = [
+    { to: "/", label: "Inicio" },
     { to: "/dashboard", label: "Dashboard" },
-    ...(rol === "inquilino" ? [] : [{ to: "/usuarios", label: "Usuarios" }]),
+    ...(rol === "admin" ? [{ to: "/usuarios", label: "Usuarios" }] : []),
     { to: "/departamentos", label: "Departamentos" },
     ...(rol === "inquilino" ? [] : [{ to: "/inquilinos", label: "Inquilinos" }]),
     { to: "/contratos", label: "Contratos" },

@@ -30,7 +30,7 @@ export default function Login() {
       localStorage.setItem("token", data.token);
       // Persist user (role-aware UI)
       setUser(data.user ?? null);
-      navigate("/dashboard");
+      navigate("/");
     } catch (err) {
       setError("Error de conexión con el servidor");
     }

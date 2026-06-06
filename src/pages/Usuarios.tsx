@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
 import { usuariosService } from "../services/usuariosService";
 import { getRole } from "../lib/auth";
 import { inquilinosService } from "../services/inquilinosService";
 
 export default function Usuarios() {
+  const rol = getRole();
+
   const [usuarios, setUsuarios] = useState<any[]>([]);
   const [inquilinosDisponibles, setInquilinosDisponibles] = useState<any[]>([]);
   const [form, setForm] = useState<any>({
@@ -15,7 +18,7 @@ export default function Usuarios() {
   });
   const [editId, setEditId] = useState<bigint | null>(null);
 
-  const rol = getRole();
+  if (rol !== "admin") return <Navigate to="/" replace />;
 
   // 🔹 Cargar usuarios
   const loadUsuarios = async () => {

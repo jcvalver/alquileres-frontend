@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
+import Home from "./pages/Home";
 import Dashboard from "./pages/Dashboard";
 import Usuarios from "./pages/Usuarios";
 import Departamentos from "./pages/Departamentos";
@@ -23,6 +24,7 @@ function App() {
         {/* Rutas protegidas */}
         <Route element={<PrivateRoute />}>
         <Route path="/" element={<Layout />}>
+          <Route index element={<Home />} />
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="usuarios" element={<Usuarios />} />
           <Route path="departamentos" element={<Departamentos />} />
