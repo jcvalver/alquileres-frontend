@@ -1,5 +1,8 @@
 // src/pages/Departamentos.tsx
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Pencil, Trash2, Plus } from "lucide-react";
+import toast from "react-hot-toast";
 import { departamentosService } from "../services/departamentosService";
 import { canWrite, getRole } from "../lib/auth";
 
@@ -12,12 +15,32 @@ interface Departamento {
   tiene_contrato_activo?: boolean;
 }
 
+const EMPTY_FORM: Partial<Departamento> = {
+  nombre: "",
+  direccion: "",
+  descripcion: "",
+  precio_mensual: undefined,
+};
+
+function formatMoney(n: number | string) {
+  return Number(n).toLocaleString("es-PE", { style: "currency", currency: "PEN", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 export default function Departamentos() {
   const [departamentos, setDepartamentos] = useState<Departamento[]>([]);
   const [miDepartamento, setMiDepartamento] = useState<Departamento | null>(null);
-  const [form, setForm] = useState<Partial<Departamento>>({});
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string>("");
+
+  // Modal crear/editar
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<Partial<Departamento>>(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const firstInputRef = useRef<HTMLInputElement>(null);
+
+  // Modal confirmación eliminar
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const rol = getRole();
   const writeEnabled = canWrite();
@@ -29,6 +52,25 @@ export default function Departamentos() {
       loadDepartamentos();
     }
   }, []);
+
+  // Autofocus al abrir modal
+  useEffect(() => {
+    if (modalOpen) {
+      setTimeout(() => firstInputRef.current?.focus(), 50);
+    }
+  }, [modalOpen]);
+
+  // Cerrar modales con Escape
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (confirmId) setConfirmId(null);
+        else if (modalOpen) closeModal();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [modalOpen, confirmId]);
 
   const loadDepartamentos = async () => {
     try {
@@ -44,7 +86,6 @@ export default function Departamentos() {
     try {
       setError("");
       const dep = await departamentosService.getMiActual();
-      // Si backend responde {message: ...} en lugar de objeto dep
       if (dep?.message) {
         setMiDepartamento(null);
         setError(dep.message);
@@ -56,174 +97,314 @@ export default function Departamentos() {
     }
   };
 
+  const openCreate = () => {
+    setForm(EMPTY_FORM);
+    setEditingId(null);
+    setModalOpen(true);
+  };
+
+  const openEdit = (dep: Departamento) => {
+    setForm({ ...dep });
+    setEditingId(dep.id);
+    setModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setModalOpen(false);
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!writeEnabled) return;
-    if (editingId) {
-      await departamentosService.update(editingId, form);
-    } else {
-      await departamentosService.create(form);
+    if (!writeEnabled || saving) return;
+    setSaving(true);
+    const payload = {
+      nombre: form.nombre,
+      direccion: form.direccion,
+      descripcion: form.descripcion,
+      precio_mensual: form.precio_mensual,
+    };
+    try {
+      if (editingId) {
+        await departamentosService.update(editingId, payload);
+        toast.success("Departamento actualizado");
+      } else {
+        await departamentosService.create(payload);
+        toast.success("Departamento creado");
+      }
+      closeModal();
+      loadDepartamentos();
+    } catch (e: any) {
+      toast.error(e?.message || "Error al guardar");
+    } finally {
+      setSaving(false);
     }
-    setForm({});
-    setEditingId(null);
-    loadDepartamentos();
   };
 
-  const handleEdit = (departamento: Departamento) => {
-    setForm(departamento);
-    setEditingId(departamento.id);
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!writeEnabled) return;
-    await departamentosService.remove(id);
-    loadDepartamentos();
+  const handleDelete = async () => {
+    if (!confirmId || !writeEnabled || deleting) return;
+    setDeleting(true);
+    try {
+      await departamentosService.remove(confirmId);
+      toast.success("Departamento eliminado");
+      setConfirmId(null);
+      loadDepartamentos();
+    } catch (e: any) {
+      toast.error(e?.message || "Error al eliminar");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-4">Departamentos</h1>
+    <div className="p-6 space-y-6 max-w-5xl">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-gray-800">Departamentos</h1>
+        {writeEnabled && rol !== "inquilino" && (
+          <button
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-sm hover:shadow transition-all"
+          >
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/20">
+              <Plus size={14} />
+            </span>
+            Nuevo
+          </button>
+        )}
+      </div>
 
       {error && (
-        <div className="mb-4 rounded border border-red-200 bg-red-50 p-3 text-red-700">
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
-      {/* Vista inquilino: solo lectura */}
+      {/* ── Vista inquilino ── */}
       {rol === "inquilino" ? (
-        <div className="border rounded shadow-sm p-4 bg-white">
+        <div className="bg-white rounded-xl shadow-sm border p-6">
           {miDepartamento ? (
-            <div className="space-y-2">
-              <div>
-                <div className="text-sm text-gray-500">Nombre</div>
-                <div className="font-semibold">{miDepartamento.nombre}</div>
-              </div>
-              <div>
-                <div className="text-sm text-gray-500">Dirección</div>
-                <div>{miDepartamento.direccion}</div>
-              </div>
-              <div>
-                <div className="text-sm text-gray-500">Descripción</div>
-                <div>{miDepartamento.descripcion}</div>
-              </div>
-              <div>
-                <div className="text-sm text-gray-500">Precio mensual</div>
-                <div>${miDepartamento.precio_mensual}</div>
-              </div>
-              <div>
-                <div className="text-sm text-gray-500">Contrato</div>
-                <span className={`inline-block px-2 py-0.5 rounded text-xs font-semibold ${
-                  miDepartamento.tiene_contrato_activo
-                    ? "bg-green-100 text-green-700"
-                    : "bg-red-100 text-red-700"
-                }`}>
-                  {miDepartamento.tiene_contrato_activo ? "Activo" : "Sin contrato activo"}
-                </span>
+            <div className="space-y-4">
+              <h2 className="font-semibold text-gray-700 text-lg">{miDepartamento.nombre}</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div>
+                  <p className="text-gray-400 uppercase text-xs tracking-wide mb-0.5">Dirección</p>
+                  <p className="text-gray-800">{miDepartamento.direccion}</p>
+                </div>
+                <div>
+                  <p className="text-gray-400 uppercase text-xs tracking-wide mb-0.5">Descripción</p>
+                  <p className="text-gray-800">{miDepartamento.descripcion}</p>
+                </div>
+                <div>
+                  <p className="text-gray-400 uppercase text-xs tracking-wide mb-0.5">Precio mensual</p>
+                  <p className="text-gray-800 font-semibold">{formatMoney(miDepartamento.precio_mensual)}</p>
+                </div>
+                <div>
+                  <p className="text-gray-400 uppercase text-xs tracking-wide mb-0.5">Contrato</p>
+                  <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${
+                    miDepartamento.tiene_contrato_activo
+                      ? "bg-green-100 text-green-700"
+                      : "bg-red-100 text-red-700"
+                  }`}>
+                    {miDepartamento.tiene_contrato_activo ? "Activo" : "Sin contrato activo"}
+                  </span>
+                </div>
               </div>
             </div>
           ) : (
-            <div className="text-gray-700">No hay departamento actual para mostrar.</div>
+            <p className="text-gray-500 text-sm">No hay departamento actual para mostrar.</p>
           )}
         </div>
       ) : (
-        <>
-
-      {/* Formulario */}
-      <form
-        onSubmit={handleSubmit}
-        className="mb-6 p-4 border rounded shadow-md space-y-3"
-      >
-        <input
-          type="text"
-          placeholder="Nombre"
-          value={form.nombre || ""}
-          onChange={(e) => setForm({ ...form, nombre: e.target.value })}
-          className="border p-2 w-full rounded"
-          required
-        />
-        <input
-          type="text"
-          placeholder="Descripción"
-          value={form.descripcion || ""}
-          onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
-          className="border p-2 w-full rounded"
-          required
-        />
-        <input
-          type="text"
-          placeholder="Dirección"
-          value={form.direccion || ""}
-          onChange={(e) => setForm({ ...form, direccion: e.target.value })}
-          className="border p-2 w-full rounded"
-          required
-        />
-        <input
-          type="number"
-          placeholder="Precio"
-          value={form.precio_mensual || ""}
-          onChange={(e) =>
-            setForm({ ...form, precio_mensual: Number(e.target.value) })
-          }
-          className="border p-2 w-full rounded"
-          required
-        />
-        <button
-          type="submit"
-          className="bg-blue-600 text-white px-4 py-2 rounded"
-        >
-          {editingId ? "Actualizar" : "Crear"}
-        </button>
-      </form>
-
-      {/* Lista */}
-      <table className="w-full border-collapse border">
-        <thead>
-          <tr className="bg-gray-100">
-            <th className="border px-4 py-2">Nombre</th>
-            <th className="border px-4 py-2">Descripción</th>
-            <th className="border px-4 py-2">Dirección</th>
-            <th className="border px-4 py-2">Precio</th>
-            <th className="border px-4 py-2">Contrato</th>
-            <th className="border px-4 py-2">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          {departamentos.map((dep) => (
-            <tr key={dep.id}>
-              <td className="border px-4 py-2">{dep.nombre}</td>
-              <td className="border px-4 py-2">{dep.descripcion}</td>
-              <td className="border px-4 py-2">{dep.direccion}</td>
-              <td className="border px-4 py-2">{dep.precio_mensual}</td>
-              <td className="border px-4 py-2">
-                <span className={`inline-block px-2 py-0.5 rounded text-xs font-semibold ${
-                  dep.tiene_contrato_activo
-                    ? "bg-green-100 text-green-700"
-                    : "bg-red-100 text-red-700"
-                }`}>
-                  {dep.tiene_contrato_activo ? "Activo" : "Sin contrato"}
-                </span>
-              </td>
-              <td className="border px-4 py-2 space-x-2">
-                <button
-                  onClick={() => handleEdit(dep)}
-                  className="bg-yellow-500 text-white px-2 py-1 rounded"
-                >
-                  Editar
-                </button>
-                <button
-                  onClick={() => handleDelete(dep.id)}
-                  className="bg-red-600 text-white px-2 py-1 rounded"
-                >
-                  Eliminar
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-        </>
+        /* ── Tabla admin/propietario ── */
+        <div className="bg-white rounded-xl shadow-md border border-gray-200 ring-1 ring-gray-100 overflow-hidden">
+          {departamentos.length === 0 ? (
+            <p className="text-sm text-gray-400 p-6">No hay departamentos registrados.</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead className="bg-slate-100 text-slate-600 uppercase text-xs border-b border-slate-200">
+                <tr>
+                  <th className="px-4 py-3 text-center w-10">#</th>
+                  <th className="px-4 py-3 text-left">Nombre</th>
+                  <th className="px-4 py-3 text-left">Descripción</th>
+                  <th className="px-4 py-3 text-left">Dirección</th>
+                  <th className="px-4 py-3 text-right">Precio mensual</th>
+                  <th className="px-4 py-3 text-center">Contrato</th>
+                  {writeEnabled && <th className="px-4 py-3 text-center">Acciones</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {departamentos.map((dep, idx) => (
+                  <tr key={dep.id} className="odd:bg-white even:bg-slate-50/60 hover:bg-indigo-50/60 transition-colors">
+                    <td className="px-4 py-3 text-center text-slate-400">{idx + 1}</td>
+                    <td className="px-4 py-3 font-semibold text-slate-800">{dep.nombre}</td>
+                    <td className="px-4 py-3 text-slate-600">{dep.descripcion}</td>
+                    <td className="px-4 py-3 text-slate-700">{dep.direccion}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-slate-800">{formatMoney(dep.precio_mensual)}</td>
+                    <td className="px-4 py-3 text-center">
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${
+                        dep.tiene_contrato_activo
+                          ? "bg-green-100 text-green-700"
+                          : "bg-gray-100 text-gray-500"
+                      }`}>
+                        {dep.tiene_contrato_activo ? "Activo" : "Sin contrato"}
+                      </span>
+                    </td>
+                    {writeEnabled && (
+                      <td className="px-4 py-3 text-center">
+                        <div className="flex justify-center gap-1">
+                          <button
+                            onClick={() => openEdit(dep)}
+                            title="Editar departamento"
+                            className="p-1.5 rounded-md text-indigo-600 hover:bg-indigo-50 transition-colors"
+                          >
+                            <Pencil size={15} />
+                          </button>
+                          <button
+                            onClick={() => setConfirmId(dep.id)}
+                            title="Eliminar departamento"
+                            className="p-1.5 rounded-md text-red-500 hover:bg-red-50 transition-colors"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
       )}
+
+      {/* ── Modal crear/editar ── */}
+      <AnimatePresence>
+        {modalOpen && (
+          <motion.div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}
+          >
+            <motion.div
+              className="bg-white rounded-xl shadow-xl w-full max-w-md p-6"
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ duration: 0.18 }}
+            >
+              <h2 className="text-lg font-semibold text-gray-800 mb-5">
+                {editingId ? "Editar departamento" : "Nuevo departamento"}
+              </h2>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Nombre</label>
+                  <input
+                    ref={firstInputRef}
+                    type="text"
+                    value={form.nombre || ""}
+                    onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Dirección</label>
+                  <input
+                    type="text"
+                    value={form.direccion || ""}
+                    onChange={(e) => setForm({ ...form, direccion: e.target.value })}
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">
+                    Descripción
+                    <span className="ml-1 normal-case text-gray-400">({(form.descripcion || "").length}/200)</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    maxLength={200}
+                    value={form.descripcion || ""}
+                    onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Precio mensual (PEN)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={form.precio_mensual ?? ""}
+                    onChange={(e) => setForm({ ...form, precio_mensual: Number(e.target.value) })}
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                    required
+                  />
+                </div>
+                <div className="flex justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50 transition-colors"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                  >
+                    {saving ? "Guardando..." : editingId ? "Actualizar" : "Crear"}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Modal confirmación eliminar ── */}
+      <AnimatePresence>
+        {confirmId && (
+          <motion.div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={(e) => { if (e.target === e.currentTarget) setConfirmId(null); }}
+          >
+            <motion.div
+              className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 text-center"
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ duration: 0.18 }}
+            >
+              <div className="text-red-500 text-4xl mb-3">⚠</div>
+              <h2 className="text-base font-semibold text-gray-800 mb-1">¿Eliminar departamento?</h2>
+              <p className="text-sm text-gray-500 mb-6">Esta acción no se puede deshacer.</p>
+              <div className="flex justify-center gap-3">
+                <button
+                  onClick={() => setConfirmId(null)}
+                  className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50 transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="px-4 py-2 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
+                >
+                  {deleting ? "Eliminando..." : "Eliminar"}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
