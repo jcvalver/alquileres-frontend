@@ -1,6 +1,5 @@
-// src/pages/Departamentos.tsx
 import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Pencil, Trash2, Plus } from "lucide-react";
 import toast from "react-hot-toast";
 import { departamentosService } from "../services/departamentosService";
@@ -53,14 +52,12 @@ export default function Departamentos() {
     }
   }, []);
 
-  // Autofocus al abrir modal
   useEffect(() => {
     if (modalOpen) {
       setTimeout(() => firstInputRef.current?.focus(), 50);
     }
   }, [modalOpen]);
 
-  // Cerrar modales con Escape
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -76,7 +73,7 @@ export default function Departamentos() {
     try {
       setError("");
       const data = await departamentosService.getAll();
-      setDepartamentos(data);
+      setDepartamentos(Array.isArray(data) ? data : []);
     } catch (e: any) {
       setError(e?.message || "No se pudieron cargar los departamentos");
     }
@@ -175,9 +172,7 @@ export default function Departamentos() {
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
       )}
 
       {/* ── Vista inquilino ── */}
@@ -202,9 +197,7 @@ export default function Departamentos() {
                 <div>
                   <p className="text-gray-400 uppercase text-xs tracking-wide mb-0.5">Contrato</p>
                   <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${
-                    miDepartamento.tiene_contrato_activo
-                      ? "bg-green-100 text-green-700"
-                      : "bg-red-100 text-red-700"
+                    miDepartamento.tiene_contrato_activo ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
                   }`}>
                     {miDepartamento.tiene_contrato_activo ? "Activo" : "Sin contrato activo"}
                   </span>
@@ -216,64 +209,87 @@ export default function Departamentos() {
           )}
         </div>
       ) : (
-        /* ── Tabla admin/propietario ── */
-        <div className="bg-white rounded-xl shadow-md border border-gray-200 ring-1 ring-gray-100 overflow-x-auto">
+        /* Admin/propietario: Mobile cards + Desktop table */
+        <div className="bg-white rounded-xl shadow-md border border-gray-200 ring-1 ring-gray-100">
           {departamentos.length === 0 ? (
-            <p className="text-sm text-gray-400 p-6">No hay departamentos registrados.</p>
-            ) : (
-            <table className="w-full text-sm min-w-[880px]">
-              <thead className="bg-slate-100 text-slate-600 uppercase text-xs border-b border-slate-200">
-                <tr>
-                  <th className="px-4 py-3 text-center w-10">#</th>
-                  <th className="px-4 py-3 text-left">Nombre</th>
-                  <th className="px-4 py-3 text-left">Descripción</th>
-                  <th className="px-4 py-3 text-left">Dirección</th>
-                  <th className="px-4 py-3 text-right">Precio mensual</th>
-                  <th className="px-4 py-3 text-center">Contrato</th>
-                  {writeEnabled && <th className="px-4 py-3 text-center">Acciones</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {departamentos.map((dep, idx) => (
-                  <tr key={dep.id} className="odd:bg-white even:bg-slate-50/60 hover:bg-indigo-50/60 transition-colors">
-                    <td className="px-4 py-3 text-center text-slate-400">{idx + 1}</td>
-                    <td className="px-4 py-3 font-semibold text-slate-800">{dep.nombre}</td>
-                    <td className="px-4 py-3 text-slate-600">{dep.descripcion}</td>
-                    <td className="px-4 py-3 text-slate-700">{dep.direccion}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-slate-800">{formatMoney(dep.precio_mensual)}</td>
-                    <td className="px-4 py-3 text-center">
-                      <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${
-                        dep.tiene_contrato_activo
-                          ? "bg-green-100 text-green-700"
-                          : "bg-gray-100 text-gray-500"
-                      }`}>
-                        {dep.tiene_contrato_activo ? "Activo" : "Sin contrato"}
-                      </span>
-                    </td>
-                    {writeEnabled && (
-                      <td className="px-4 py-3 text-center">
-                        <div className="flex justify-center gap-1">
-                          <button
-                            onClick={() => openEdit(dep)}
-                            title="Editar departamento"
-                            className="p-1.5 rounded-md text-indigo-600 hover:bg-indigo-50 transition-colors"
-                          >
-                            <Pencil size={15} />
-                          </button>
-                          <button
-                            onClick={() => setConfirmId(dep.id)}
-                            title="Eliminar departamento"
-                            className="p-1.5 rounded-md text-red-500 hover:bg-red-50 transition-colors"
-                          >
-                            <Trash2 size={15} />
-                          </button>
+            <div className="p-6">
+              <p className="text-sm text-gray-400">No hay departamentos registrados.</p>
+            </div>
+          ) : (
+            <>
+              {/* Mobile */}
+              <div className="sm:hidden space-y-3 p-4">
+                {departamentos.map((dep) => (
+                  <div key={dep.id} className="bg-white border rounded-lg p-3 shadow-sm">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex-1">
+                        <div className="text-sm font-semibold text-slate-800 truncate">{dep.nombre}</div>
+                        <div className="text-xs text-slate-600 mt-1">{dep.descripcion}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-sm font-semibold">{formatMoney(dep.precio_mensual)}</div>
+                        <div className="text-xs text-slate-500 mt-1">{dep.tiene_contrato_activo ? "Activo" : "Sin contrato"}</div>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between">
+                      <div className="text-sm text-slate-700">{dep.direccion}</div>
+                      {writeEnabled && (
+                        <div className="flex items-center gap-2">
+                          <button onClick={() => openEdit(dep)} className="px-3 py-1 rounded bg-indigo-50 text-indigo-700 text-sm">Editar</button>
+                          <button onClick={() => setConfirmId(dep.id)} className="px-3 py-1 rounded bg-red-50 text-red-600 text-sm">Eliminar</button>
                         </div>
-                      </td>
-                    )}
-                  </tr>
+                      )}
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+
+              {/* Desktop/tablet */}
+              <div className="hidden sm:block overflow-x-auto">
+                <table className="w-full text-sm min-w-[880px]">
+                  <thead className="bg-slate-100 text-slate-600 uppercase text-xs border-b border-slate-200">
+                    <tr>
+                      <th className="px-4 py-3 text-center w-10">#</th>
+                      <th className="px-4 py-3 text-left">Nombre</th>
+                      <th className="px-4 py-3 text-left">Descripción</th>
+                      <th className="px-4 py-3 text-left">Dirección</th>
+                      <th className="px-4 py-3 text-right">Precio mensual</th>
+                      <th className="px-4 py-3 text-center">Contrato</th>
+                      {writeEnabled && <th className="px-4 py-3 text-center">Acciones</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {departamentos.map((dep, idx) => (
+                      <tr key={dep.id} className="odd:bg-white even:bg-slate-50/60 hover:bg-indigo-50/60 transition-colors">
+                        <td className="px-4 py-3 text-center text-slate-400">{idx + 1}</td>
+                        <td className="px-4 py-3 font-semibold text-slate-800">{dep.nombre}</td>
+                        <td className="px-4 py-3 text-slate-600">{dep.descripcion}</td>
+                        <td className="px-4 py-3 text-slate-700">{dep.direccion}</td>
+                        <td className="px-4 py-3 text-right font-semibold text-slate-800">{formatMoney(dep.precio_mensual)}</td>
+                        <td className="px-4 py-3 text-center">
+                          <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${dep.tiene_contrato_activo ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
+                            {dep.tiene_contrato_activo ? "Activo" : "Sin contrato"}
+                          </span>
+                        </td>
+                        {writeEnabled && (
+                          <td className="px-4 py-3 text-center">
+                            <div className="flex justify-center gap-1">
+                              <button onClick={() => openEdit(dep)} title="Editar departamento" className="p-1.5 rounded-md text-indigo-600 hover:bg-indigo-50 transition-colors">
+                                <Pencil size={15} />
+                              </button>
+                              <button onClick={() => setConfirmId(dep.id)} title="Eliminar departamento" className="p-1.5 rounded-md text-red-500 hover:bg-red-50 transition-colors">
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       )}
@@ -281,88 +297,29 @@ export default function Departamentos() {
       {/* ── Modal crear/editar ── */}
       <AnimatePresence>
         {modalOpen && (
-          <motion.div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}
-          >
-            <motion.div
-              className="bg-white rounded-xl shadow-xl w-full max-w-md p-6"
-              initial={{ opacity: 0, scale: 0.95, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              transition={{ duration: 0.18 }}
-            >
-              <h2 className="text-lg font-semibold text-gray-800 mb-5">
-                {editingId ? "Editar departamento" : "Nuevo departamento"}
-              </h2>
+          <motion.div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}>
+            <motion.div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6" initial={{ opacity: 0, scale: 0.95, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 12 }} transition={{ duration: 0.18 }}>
+              <h2 className="text-lg font-semibold text-gray-800 mb-5">{editingId ? "Editar departamento" : "Nuevo departamento"}</h2>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Nombre</label>
-                  <input
-                    ref={firstInputRef}
-                    type="text"
-                    value={form.nombre || ""}
-                    onChange={(e) => setForm({ ...form, nombre: e.target.value })}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                    required
-                  />
+                  <input ref={firstInputRef} type="text" value={form.nombre || ""} onChange={(e) => setForm({ ...form, nombre: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" required />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">
-                    Dirección
-                    <span className="ml-1 normal-case text-gray-400">({(form.direccion || "").length}/100)</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={form.direccion || ""}
-                    onChange={(e) => setForm({ ...form, direccion: e.target.value })}
-                    maxLength={100}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                    required
-                  />
+                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Dirección<span className="ml-1 normal-case text-gray-400">({(form.direccion || "").length}/100)</span></label>
+                  <input type="text" value={form.direccion || ""} onChange={(e) => setForm({ ...form, direccion: e.target.value })} maxLength={100} className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" required />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">
-                    Descripción
-                    <span className="ml-1 normal-case text-gray-400">({(form.descripcion || "").length}/200)</span>
-                  </label>
-                  <textarea
-                    rows={3}
-                    maxLength={200}
-                    value={form.descripcion || ""}
-                    onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
-                  />
+                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Descripción<span className="ml-1 normal-case text-gray-400">({(form.descripcion || "").length}/200)</span></label>
+                  <textarea rows={3} maxLength={200} value={form.descripcion || ""} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none" />
                 </div>
                 <div>
                   <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Precio mensual (PEN)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={form.precio_mensual ?? ""}
-                    onChange={(e) => setForm({ ...form, precio_mensual: Number(e.target.value) })}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                    required
-                  />
+                  <input type="number" min={0} value={form.precio_mensual ?? ""} onChange={(e) => setForm({ ...form, precio_mensual: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" required />
                 </div>
                 <div className="flex justify-end gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={closeModal}
-                    className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50 transition-colors"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
-                  >
-                    {saving ? "Guardando..." : editingId ? "Actualizar" : "Crear"}
-                  </button>
+                  <button type="button" onClick={closeModal} className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50 transition-colors">Cancelar</button>
+                  <button type="submit" disabled={saving} className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors">{saving ? "Guardando..." : editingId ? "Actualizar" : "Crear"}</button>
                 </div>
               </form>
             </motion.div>
@@ -373,37 +330,14 @@ export default function Departamentos() {
       {/* ── Modal confirmación eliminar ── */}
       <AnimatePresence>
         {confirmId && (
-          <motion.div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={(e) => { if (e.target === e.currentTarget) setConfirmId(null); }}
-          >
-            <motion.div
-              className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 text-center"
-              initial={{ opacity: 0, scale: 0.95, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              transition={{ duration: 0.18 }}
-            >
+          <motion.div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={(e) => { if (e.target === e.currentTarget) setConfirmId(null); }}>
+            <motion.div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 text-center" initial={{ opacity: 0, scale: 0.95, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 12 }} transition={{ duration: 0.18 }}>
               <div className="text-red-500 text-4xl mb-3">⚠</div>
               <h2 className="text-base font-semibold text-gray-800 mb-1">¿Eliminar departamento?</h2>
               <p className="text-sm text-gray-500 mb-6">Esta acción no se puede deshacer.</p>
               <div className="flex justify-center gap-3">
-                <button
-                  onClick={() => setConfirmId(null)}
-                  className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50 transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleDelete}
-                  disabled={deleting}
-                  className="px-4 py-2 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
-                >
-                  {deleting ? "Eliminando..." : "Eliminar"}
-                </button>
+                <button onClick={() => setConfirmId(null)} className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50 transition-colors">Cancelar</button>
+                <button onClick={handleDelete} disabled={deleting} className="px-4 py-2 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-colors">{deleting ? "Eliminando..." : "Eliminar"}</button>
               </div>
             </motion.div>
           </motion.div>
