@@ -4,7 +4,7 @@ import PagosPorContrato from "../components/PagosPorContrato";
 
 export default function Pagos() {
   return (
-     <div className="container mx-auto py-6">
+     <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <PagosPorContrato />
     </div>
   );

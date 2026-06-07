@@ -233,7 +233,7 @@ export default function Inquilinos() {
   const displayName = (inq: Inquilino) => `${inq.nombre}${inq.apellido ? ` ${inq.apellido}` : ""}`;
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl">
+    <div className="p-4 sm:p-6 space-y-6 max-w-6xl">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Inquilinos</h1>
@@ -260,13 +260,13 @@ export default function Inquilinos() {
         </div>
       )}
 
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 ring-1 ring-gray-100 overflow-hidden">
+      <div className="bg-white rounded-xl shadow-md border border-gray-200 ring-1 ring-gray-100 overflow-x-auto">
         {loading ? (
           <p className="text-sm text-gray-400 p-6">Cargando inquilinos...</p>
         ) : inquilinos.length === 0 ? (
           <p className="text-sm text-gray-400 p-6">No hay inquilinos registrados.</p>
-        ) : (
-          <table className="w-full text-sm">
+          ) : (
+          <table className="w-full text-sm min-w-[900px]">
             <thead className="bg-slate-100 text-slate-600 uppercase text-xs border-b border-slate-200">
               <tr>
                 <th className="px-4 py-3 text-center w-10">#</th>

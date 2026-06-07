@@ -763,11 +763,10 @@ export default function PagosPorContrato() {
     }
   };
 
-  if (loading)
-    return <p className="text-center mt-10 text-gray-500">Cargando pagos...</p>;
+  if (loading) return <p className="text-center mt-6 text-gray-500">Cargando pagos...</p>;
 
   return (
-    <div className="max-w-6xl mx-auto mt-10">
+    <div className="max-w-6xl mx-auto mt-6 px-2 sm:px-0">
       {/* Toast container */}
       <div className="fixed top-4 right-4 z-50">
         {toast.show && (

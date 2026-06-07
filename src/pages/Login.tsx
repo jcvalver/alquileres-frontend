@@ -38,10 +38,10 @@ export default function Login() {
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-gray-100">
-      <div className="w-full max-w-md px-4">
+      <div className="w-full max-w-md px-4 sm:px-0">
         <form
           onSubmit={handleSubmit}
-          className="bg-white shadow-md rounded-lg p-8 w-full"
+          className="bg-white shadow-md rounded-lg p-6 sm:p-8 w-full"
         >
         <h2 className="text-2xl font-bold mb-6 text-center">Iniciar Sesión</h2>
 
@@ -55,7 +55,7 @@ export default function Login() {
           <label className="block text-gray-700 mb-2">Email</label>
           <input
             type="email"
-            className="w-full border px-3 py-2 rounded"
+            className="w-full border px-3 py-3 rounded-md"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -66,7 +66,7 @@ export default function Login() {
           <label className="block text-gray-700 mb-2">Contraseña</label>
           <input
             type="password"
-            className="w-full border px-3 py-2 rounded"
+            className="w-full border px-3 py-3 rounded-md"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
@@ -75,7 +75,7 @@ export default function Login() {
 
         <button
           type="submit"
-          className="w-full bg-primary text-white py-2 rounded hover:bg-primary-dark"
+          className="w-full bg-primary text-white py-3 rounded-md hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary/30"
         >
           Entrar
         </button>

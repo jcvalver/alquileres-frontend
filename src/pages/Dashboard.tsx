@@ -129,11 +129,11 @@ export default function Dashboard() {
   ];
 
   return (
-    <div className="p-6 space-y-8 max-w-6xl">
+    <div className="p-4 sm:p-6 space-y-8 max-w-6xl">
       <h1 className="text-2xl font-bold text-gray-800">Dashboard</h1>
 
       {/* ── KPIs ── */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {kpis.map((k) => (
           <Card key={k.label} className={k.bg}>
             <CardHeader className="pb-1">
@@ -142,7 +142,7 @@ export default function Dashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className={`text-2xl font-bold ${k.color}`}>{k.value}</p>
+              <p className={`text-2xl sm:text-2xl font-bold ${k.color}`}>{k.value}</p>
               {k.sub && <p className="text-xs text-gray-400 mt-0.5">{k.sub}</p>}
             </CardContent>
           </Card>
@@ -160,8 +160,9 @@ export default function Dashboard() {
           {evolucion.length === 0 ? (
             <p className="text-sm text-gray-400">Sin datos de evolución.</p>
           ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={evolucion} barCategoryGap="30%">
+            <div className="h-44 sm:h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={evolucion} barCategoryGap="30%">
                 <XAxis dataKey="label" tick={{ fontSize: 12 }} />
                 <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
                 <Tooltip
@@ -173,8 +174,9 @@ export default function Dashboard() {
                 <Legend formatter={(v) => (v === "esperado" ? "Esperado" : "Cobrado")} />
                 <Bar dataKey="esperado" fill="#93c5fd" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="pagado" fill="#4f46e5" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           )}
         </CardContent>
       </Card>

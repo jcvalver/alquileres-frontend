@@ -6,13 +6,15 @@ type FooterProps = {
 export default function Footer({ fixed = false, variant = "default" }: FooterProps) {
   const year = new Date().getFullYear();
 
-  // Outer wrapper classes: variant controls background and spacing;
-  // when `fixed` we pin the footer to the bottom on large screens only.
+  // Outer wrapper classes: footer is fixed on small screens (mobile)
+  // and becomes relative on `sm` and above. Variant controls background.
   const outer = [
     variant === "login" ? "bg-gray-50" : "bg-white",
     "border-t",
-    fixed ? "lg:fixed lg:bottom-0 lg:left-0 lg:right-0 lg:z-40" : "mt-6",
-    fixed ? "backdrop-blur-sm bg-white/90" : "",
+    // Fixed at bottom on mobile, relative on sm+
+    "fixed bottom-0 left-0 right-0 z-40 sm:relative sm:bottom-auto sm:left-auto sm:right-auto",
+    // subtle backdrop for mobile fixed footer
+    "backdrop-blur-sm bg-white/90 sm:bg-white/100",
   ]
     .filter(Boolean)
     .join(" ");

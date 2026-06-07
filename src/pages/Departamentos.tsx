@@ -158,7 +158,7 @@ export default function Departamentos() {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-5xl">
+    <div className="p-4 sm:p-6 space-y-6 max-w-5xl">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-800">Departamentos</h1>
         {writeEnabled && rol !== "inquilino" && (
@@ -217,11 +217,11 @@ export default function Departamentos() {
         </div>
       ) : (
         /* ── Tabla admin/propietario ── */
-        <div className="bg-white rounded-xl shadow-md border border-gray-200 ring-1 ring-gray-100 overflow-hidden">
+        <div className="bg-white rounded-xl shadow-md border border-gray-200 ring-1 ring-gray-100 overflow-x-auto">
           {departamentos.length === 0 ? (
             <p className="text-sm text-gray-400 p-6">No hay departamentos registrados.</p>
-          ) : (
-            <table className="w-full text-sm">
+            ) : (
+            <table className="w-full text-sm min-w-[880px]">
               <thead className="bg-slate-100 text-slate-600 uppercase text-xs border-b border-slate-200">
                 <tr>
                   <th className="px-4 py-3 text-center w-10">#</th>

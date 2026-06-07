@@ -83,17 +83,17 @@ export default function Home() {
   );
 
   return (
-    <div className="p-6 space-y-8 max-w-5xl">
+    <div className="p-4 sm:p-6 space-y-6 max-w-5xl mx-auto">
 
       {/* ── Bienvenida ── */}
-      <div className="bg-gradient-to-r from-gray-800 to-gray-700 rounded-xl p-6 text-white">
-        <p className="text-sm text-gray-300 mb-1 uppercase tracking-wide">
+      <div className="bg-gradient-to-r from-gray-800 to-gray-700 rounded-xl p-4 sm:p-6 text-white">
+        <p className="text-xs sm:text-sm text-gray-300 mb-1 uppercase tracking-wide">
           {rol ? ROL_LABEL[rol] : ""}
         </p>
-        <h1 className="text-2xl font-bold">
+        <h1 className="text-lg sm:text-2xl font-bold">
           Bienvenido{user?.email ? `, ${user.email}` : ""}
         </h1>
-        <p className="text-gray-300 mt-1 text-sm">
+        <p className="text-gray-300 mt-1 text-xs sm:text-sm">
           Sistema de gestión de alquileres · v1.0.0
         </p>
       </div>
@@ -108,21 +108,23 @@ export default function Home() {
       </div>
 
       {/* ── Cards de secciones ── */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {visibleSections.map((s) => (
           <Link
             key={s.to}
             to={s.to}
-            className={`block border-l-4 ${s.color} bg-white rounded-lg shadow-sm p-5 hover:shadow-md transition-shadow`}
+            role="article"
+            aria-label={s.title}
+            className={`block border-l-4 ${s.color} bg-white rounded-md sm:rounded-lg shadow-sm p-4 sm:p-5 hover:shadow-md transition-shadow focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-indigo-300`}
           >
-            <h3 className="font-semibold text-gray-800 mb-1">{s.title}</h3>
-            <p className="text-sm text-gray-500 leading-relaxed">{s.description}</p>
+            <h3 className="font-semibold text-gray-800 mb-1 text-sm sm:text-base">{s.title}</h3>
+            <p className="text-sm text-gray-500 leading-relaxed line-clamp-3">{s.description}</p>
           </Link>
         ))}
       </div>
 
       {/* ── Pie ── */}
-      <p className="text-xs text-gray-400 text-center pt-4">
+      <p className="text-xs sm:text-sm text-gray-400 text-center pt-4">
         Ante cualquier duda consultá con el administrador del sistema.
       </p>
     </div>

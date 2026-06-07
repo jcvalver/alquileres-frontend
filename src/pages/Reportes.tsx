@@ -18,10 +18,12 @@ type PagoPeriodo = {
   monto_pagado: number;
   estados_pago: { nombre: string } | null;
   tipos_pago: { nombre: string } | null;
-  contratos: {
-    inquilinos: { nombre: string; apellido: string } | null;
-    departamentos: { nombre: string } | null;
-  } | null;
+  contratos:
+    | {
+        inquilinos: { nombre: string; apellido: string } | null;
+        departamentos: { nombre: string } | null;
+      }
+    | null;
 };
 
 type EvolucionItem = {
@@ -31,12 +33,26 @@ type EvolucionItem = {
 };
 
 const MESES = [
-  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
 ];
 
 function formatMoney(n: number) {
-  return n.toLocaleString("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
+  return n.toLocaleString("es-AR", {
+    style: "currency",
+    currency: "ARS",
+    maximumFractionDigits: 0,
+  });
 }
 
 function formatPeriodo(iso: string) {
@@ -84,7 +100,9 @@ export default function Reportes() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [year, month]);
 
   const totalEsperado = pagos.reduce((s, p) => s + p.monto_esperado, 0);
@@ -105,11 +123,11 @@ export default function Reportes() {
 
   const yearOptions = Array.from({ length: 4 }, (_, i) => hoy.getFullYear() - 1 + i);
 
-  if (loading) return <div className="p-6 text-sm text-gray-500">Cargando reportes...</div>;
-  if (error) return <div className="p-6 text-sm text-red-600">{error}</div>;
+  if (loading) return <div className="p-4 sm:p-6 text-sm text-gray-500">Cargando reportes...</div>;
+  if (error) return <div className="p-4 sm:p-6 text-sm text-red-600">{error}</div>;
 
   return (
-    <div className="p-6 space-y-8 max-w-6xl">
+    <div className="p-4 sm:p-6 space-y-8 max-w-6xl">
 
       {/* ── Header + selector de período ── */}
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -121,7 +139,9 @@ export default function Reportes() {
             className="border rounded px-3 py-1.5 text-sm"
           >
             {MESES.map((m, i) => (
-              <option key={i + 1} value={i + 1}>{m}</option>
+              <option key={i + 1} value={i + 1}>
+                {m}
+              </option>
             ))}
           </select>
           <select
@@ -129,13 +149,17 @@ export default function Reportes() {
             onChange={(e) => setYear(Number(e.target.value))}
             className="border rounded px-3 py-1.5 text-sm"
           >
-            {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+            {yearOptions.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
           </select>
         </div>
       </div>
 
       {/* ── KPI cards ── */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="bg-blue-50">
           <CardHeader className="pb-1">
             <CardTitle className="text-xs text-gray-500 uppercase tracking-wide">Esperado</CardTitle>
@@ -189,30 +213,30 @@ export default function Reportes() {
             {evolucion.length === 0 ? (
               <p className="text-sm text-gray-400">Sin datos.</p>
             ) : (
-              <ResponsiveContainer width="100%" height={180}>
-                <BarChart data={evolucion} barCategoryGap="30%">
-                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
-                  <Tooltip
-                    formatter={(value: number, name: string) => [
-                      formatMoney(value),
-                      name === "esperado" ? "Esperado" : "Cobrado",
-                    ]}
-                  />
-                  <Legend formatter={(v) => (v === "esperado" ? "Esperado" : "Cobrado")} />
-                  <Bar dataKey="esperado" fill="#93c5fd" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="pagado" fill="#4f46e5" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <div className="h-44 sm:h-56">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={evolucion} barCategoryGap="30%">
+                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
+                    <Tooltip
+                      formatter={(value: number, name: string) => [
+                        formatMoney(value),
+                        name === "esperado" ? "Esperado" : "Cobrado",
+                      ]}
+                    />
+                    <Legend formatter={(v) => (v === "esperado" ? "Esperado" : "Cobrado")} />
+                    <Bar dataKey="esperado" fill="#93c5fd" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="pagado" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-semibold text-gray-700">
-              Por tipo — {MESES[month - 1]}
-            </CardTitle>
+            <CardTitle className="text-sm font-semibold text-gray-700">Por tipo — {MESES[month - 1]}</CardTitle>
           </CardHeader>
           <CardContent>
             {porTipo.length === 0 ? (
@@ -226,15 +250,11 @@ export default function Reportes() {
                       <div className="flex justify-between text-xs text-gray-600 mb-0.5">
                         <span className="capitalize">{t.nombre}</span>
                         <span>
-                          {formatMoney(t.cobrado)}{" "}
-                          <span className="text-gray-400">/ {formatMoney(t.esperado)}</span>
+                          {formatMoney(t.cobrado)} <span className="text-gray-400">/ {formatMoney(t.esperado)}</span>
                         </span>
                       </div>
                       <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-indigo-500 rounded-full"
-                          style={{ width: `${pct}%` }}
-                        />
+                        <div className="h-full bg-indigo-500 rounded-full" style={{ width: `${pct}%` }} />
                       </div>
                     </li>
                   );
@@ -248,15 +268,13 @@ export default function Reportes() {
       {/* ── Tabla pagos del período ── */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-semibold text-gray-700">
-            Pagos — {MESES[month - 1]} {year}
-          </CardTitle>
+          <CardTitle className="text-sm font-semibold text-gray-700">Pagos — {MESES[month - 1]} {year}</CardTitle>
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
           {pagos.length === 0 ? (
             <p className="text-sm text-gray-400 p-6">Sin pagos registrados para este período.</p>
           ) : (
-            <table className="w-full text-sm">
+            <table className="w-full text-sm min-w-[720px]">
               <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
                 <tr>
                   <th className="px-4 py-2 text-left">Departamento</th>
@@ -272,9 +290,7 @@ export default function Reportes() {
                   <tr key={p.id} className="hover:bg-gray-50">
                     <td className="px-4 py-2 font-medium">{p.contratos?.departamentos?.nombre ?? "—"}</td>
                     <td className="px-4 py-2 text-gray-600">
-                      {p.contratos?.inquilinos
-                        ? `${p.contratos.inquilinos.nombre} ${p.contratos.inquilinos.apellido}`
-                        : "—"}
+                      {p.contratos?.inquilinos ? `${p.contratos.inquilinos.nombre} ${p.contratos.inquilinos.apellido}` : "—"}
                     </td>
                     <td className="px-4 py-2 text-gray-500 capitalize">{p.tipos_pago?.nombre ?? "—"}</td>
                     <td className="px-4 py-2 text-right">{formatMoney(p.monto_esperado)}</td>
@@ -291,7 +307,9 @@ export default function Reportes() {
               </tbody>
               <tfoot className="bg-gray-50 text-sm font-semibold border-t">
                 <tr>
-                  <td className="px-4 py-2" colSpan={3}>Total</td>
+                  <td className="px-4 py-2" colSpan={3}>
+                    Total
+                  </td>
                   <td className="px-4 py-2 text-right">{formatMoney(totalEsperado)}</td>
                   <td className="px-4 py-2 text-right text-green-700">{formatMoney(totalCobrado)}</td>
                   <td />
@@ -305,15 +323,13 @@ export default function Reportes() {
       {/* ── Tabla pagos atrasados ── */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-semibold text-red-600">
-            Pagos atrasados ({atrasados.length})
-          </CardTitle>
+          <CardTitle className="text-sm font-semibold text-red-600">Pagos atrasados ({atrasados.length})</CardTitle>
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
           {atrasados.length === 0 ? (
             <p className="text-sm text-gray-400 p-6">Sin pagos atrasados.</p>
           ) : (
-            <table className="w-full text-sm">
+            <table className="w-full text-sm min-w-[680px]">
               <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
                 <tr>
                   <th className="px-4 py-2 text-left">Departamento</th>
@@ -328,14 +344,10 @@ export default function Reportes() {
                   <tr key={p.id} className="hover:bg-red-50">
                     <td className="px-4 py-2 font-medium">{p.contratos?.departamentos?.nombre ?? "—"}</td>
                     <td className="px-4 py-2 text-gray-600">
-                      {p.contratos?.inquilinos
-                        ? `${p.contratos.inquilinos.nombre} ${p.contratos.inquilinos.apellido}`
-                        : "—"}
+                      {p.contratos?.inquilinos ? `${p.contratos.inquilinos.nombre} ${p.contratos.inquilinos.apellido}` : "—"}
                     </td>
                     <td className="px-4 py-2 text-gray-500">{formatPeriodo(p.periodo)}</td>
-                    <td className="px-4 py-2 text-right font-semibold text-red-600">
-                      {formatMoney(p.monto_esperado - p.monto_pagado)}
-                    </td>
+                    <td className="px-4 py-2 text-right font-semibold text-red-600">{formatMoney(p.monto_esperado - p.monto_pagado)}</td>
                     <td className="px-4 py-2 text-center">
                       {p.estados_pago && (
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${estadoBadgeClass(p.estados_pago.nombre)}`}>

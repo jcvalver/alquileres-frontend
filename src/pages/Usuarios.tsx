@@ -99,7 +99,7 @@ export default function Usuarios() {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto">
       <h2 className="text-2xl font-bold mb-4">Usuarios</h2>
 
       {rol !== "admin" && (
@@ -189,7 +189,8 @@ export default function Usuarios() {
       </form>
 
       {/* Tabla de usuarios */}
-      <table className="w-full border-collapse border">
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse border min-w-[720px]">
         <thead>
           <tr className="bg-gray-100">
             <th className="border px-4 py-2">ID</th>
@@ -223,7 +224,8 @@ export default function Usuarios() {
             </tr>
           ))}
         </tbody>
-      </table>
+        </table>
+      </div>
         </>
       )}
     </div>
