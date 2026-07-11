@@ -269,7 +269,7 @@ export default function Inquilinos() {
           <>
             {/* Mobile: cards */}
             <div className="sm:hidden p-4 space-y-3">
-              {inquilinos.map((inq, idx) => (
+              {inquilinos.map((inq) => (
                 <div key={inq.id} className="bg-white border rounded-lg p-3 shadow-sm">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1">

@@ -1,5 +1,5 @@
-import { NavLink, useNavigate } from "react-router-dom";
-import { getRole, clearAuth } from "../lib/auth";
+import { NavLink } from "react-router-dom";
+import { getRole } from "../lib/auth";
 import { useEffect, useRef } from "react";
 
 type SidebarProps = {
@@ -15,6 +15,7 @@ export default function Sidebar({ mobile = false, open = false, onClose }: Sideb
     { to: "/", label: "Inicio" },
     { to: "/dashboard", label: "Dashboard" },
     ...(rol === "admin" ? [{ to: "/usuarios", label: "Usuarios" }] : []),
+    ...(rol === "admin" ? [{ to: "/propietarios", label: "Propietarios" }] : []),
     { to: "/departamentos", label: "Departamentos" },
     ...(rol === "inquilino" ? [] : [{ to: "/inquilinos", label: "Inquilinos" }]),
     { to: "/contratos", label: "Contratos" },
@@ -22,13 +23,12 @@ export default function Sidebar({ mobile = false, open = false, onClose }: Sideb
     ...(rol !== "inquilino" ? [{ to: "/reportes", label: "Reportes" }] : []),
   ];
 
-  const navigate = useNavigate();
-
-  const handleLogout = () => {
-    clearAuth();
-    navigate("/login", { replace: true });
-    setTimeout(() => window.location.reload(), 0);
-  };
+  // Logout handler commented out - not currently used
+  // const handleLogout = () => {
+  //   clearAuth();
+  //   navigate("/login", { replace: true });
+  //   setTimeout(() => window.location.reload(), 0);
+  // };
 
   const drawerRef = useRef<HTMLDivElement | null>(null);
 

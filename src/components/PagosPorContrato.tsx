@@ -37,10 +37,10 @@ interface Pago {
   monto_pagado?: number;
   metodo: string;
   estado_id: number; //in
-  estados_pago?: { id: number; nombre: string }; //out
+  estado?: { id: number; nombre: string }; //out
   notas?: string;
   tipo_pago_id?: number;
-  tipos_pago?: { id: number; nombre: string };
+  tipo_pago?: { id: number; nombre: string };
   comprobante_pago?: string; // ruta relativa guardada en BD
     comprobante_url?: string; // campo de salida para preview
     // recibo: otro archivo asociado al pago (ej. recibo con monto)
@@ -220,9 +220,9 @@ export default function PagosPorContrato() {
       monto_esperado: form.monto_esperado ?? pagoOriginal.monto_esperado,
       monto_pagado: form.monto_pagado ?? pagoOriginal.monto_pagado ?? 0,
       metodo: form.metodo ?? pagoOriginal.metodo,
-      estado_id: form.estado_id ?? pagoOriginal.estado_id ?? pagoOriginal.estados_pago?.id ?? 1,
+      estado_id: form.estado_id ?? pagoOriginal.estado_id ?? pagoOriginal.estado?.id ?? 1,
       notas: form.notas ?? pagoOriginal.notas ?? "",
-      tipo_pago_id: form.tipo_pago_id ?? pagoOriginal.tipo_pago_id ?? pagoOriginal.tipos_pago?.id ?? null,
+      tipo_pago_id: form.tipo_pago_id ?? pagoOriginal.tipo_pago_id ?? pagoOriginal.tipo_pago?.id ?? null,
     };
 
     // normalizar tipos
@@ -296,9 +296,9 @@ export default function PagosPorContrato() {
                         ...p,
                         ...actualizado,
                         estado_id: actualizado.estado_id,
-                        estados_pago: estadoActualizado ? { id: estadoActualizado.id, nombre: estadoActualizado.nombre } : p.estados_pago,
+                        estado: estadoActualizado ? { id: estadoActualizado.id, nombre: estadoActualizado.nombre } : p.estado,
                         tipo_pago_id: actualizado.tipo_pago_id,
-                        tipos_pago: tipoActualizado ? { id: tipoActualizado.id, nombre: tipoActualizado.nombre } : p.tipos_pago,
+                        tipo_pago: tipoActualizado ? { id: tipoActualizado.id, nombre: tipoActualizado.nombre } : p.tipo_pago,
                         comprobante_pago: (actualizado as any).comprobante_pago,
                         comprobante_url: ensureAbsoluteUrl((actualizado as any).comprobante_url) ?? ((actualizado as any).comprobante_pago ? `${API_URL}/${(actualizado as any).comprobante_pago}` : undefined),
                         recibo_pago: (actualizado as any).recibo_pago,
@@ -620,10 +620,10 @@ export default function PagosPorContrato() {
                   ...c.pagos,
                     {
                       ...pagoCreado,
-                      estados_pago: estadoCreado
+                      estado: estadoCreado
                         ? { id: estadoCreado.id, nombre: estadoCreado.nombre }
                         : { id: 1, nombre: "Pendiente" },
-                      tipos_pago: tipoCreado
+                      tipo_pago: tipoCreado
                         ? { id: tipoCreado.id, nombre: tipoCreado.nombre }
                         : undefined,
                       comprobante_pago: pagoCreado.comprobante_pago,
@@ -689,9 +689,9 @@ export default function PagosPorContrato() {
       monto_esperado: p.monto_esperado,
       monto_pagado: p.monto_pagado ?? 0,
       metodo: p.metodo,
-      estado_id: p.estado_id ?? p.estados_pago?.id,
+      estado_id: p.estado_id ?? p.estado?.id,
       notas: p.notas,
-      tipo_pago_id: p.tipo_pago_id ?? p.tipos_pago?.id,
+      tipo_pago_id: p.tipo_pago_id ?? p.tipo_pago?.id,
       // When editing, prefer the server-provided preview URL so existing comprobantes are visible
       comprobante_preview: undefined,
       comprobante_url: ensureAbsoluteUrl(p.comprobante_url) ?? (p.comprobante_pago ? `${API_URL}/${p.comprobante_pago}` : undefined),
@@ -828,12 +828,12 @@ export default function PagosPorContrato() {
 
                 <div>
                   <label className="block text-xs text-gray-500">Estado</label>
-                  <div className="text-sm">{viewPago.estados_pago?.nombre ?? '-'}</div>
+                  <div className="text-sm">{viewPago.estado?.nombre ?? '-'}</div>
                 </div>
 
                 <div>
                   <label className="block text-xs text-gray-500">Tipo</label>
-                  <div className="text-sm">{viewPago.tipos_pago?.nombre ?? '-'}</div>
+                  <div className="text-sm">{viewPago.tipo_pago?.nombre ?? '-'}</div>
                 </div>
 
                 {/* Monto esperado y Método removed from detail view as requested */}
@@ -981,7 +981,7 @@ export default function PagosPorContrato() {
           const pagosFiltrados = contrato.pagos.filter((p) =>
             activeTipo === "all"
               ? true
-              : (p.tipo_pago_id ?? p.tipos_pago?.id) === activeTipo
+              : (p.tipo_pago_id ?? p.tipo_pago?.id) === activeTipo
           );
 
           return (
@@ -1040,7 +1040,7 @@ export default function PagosPorContrato() {
 
                             {tiposForContrato.map((t) => {
                               const count = contrato.pagos.filter(
-                                (p) => (p.tipo_pago_id ?? p.tipos_pago?.id) === t.id
+                                (p) => (p.tipo_pago_id ?? p.tipo_pago?.id) === t.id
                               ).length;
                               const active = activeTipo === t.id;
 
@@ -1130,8 +1130,8 @@ export default function PagosPorContrato() {
                                   {/* Tipo eliminado: se muestra en las tabs */}
                                   {/* 🔹 Estado editable */}
                                   <td className="p-2">
-                                    <span className={cn("text-sm inline-block px-2 py-0.5 rounded-md border", getEstadoColor(p.estados_pago?.nombre || "") )}>
-                                      {p.estados_pago?.nombre || "-"}
+                                    <span className={cn("text-sm inline-block px-2 py-0.5 rounded-md border", getEstadoColor(p.estado?.nombre || "") )}>
+                                      {p.estado?.nombre || "-"}
                                     </span>
                                   </td>
 

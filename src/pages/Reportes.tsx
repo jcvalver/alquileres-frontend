@@ -16,12 +16,12 @@ type PagoPeriodo = {
   periodo: string;
   monto_esperado: number;
   monto_pagado: number;
-  estados_pago: { nombre: string } | null;
-  tipos_pago: { nombre: string } | null;
-  contratos:
+  estado: { nombre: string } | null;
+  tipo_pago: { nombre: string } | null;
+  contrato:
     | {
-        inquilinos: { nombre: string; apellido: string } | null;
-        departamentos: { nombre: string } | null;
+        inquilino: { nombre: string; apellido: string } | null;
+        departamento: { nombre: string } | null;
       }
     | null;
 };
@@ -113,7 +113,7 @@ export default function Reportes() {
   // Agrupar por tipo de pago
   const porTipo = Object.values(
     pagos.reduce((acc: Record<string, { nombre: string; esperado: number; cobrado: number }>, p) => {
-      const tipo = p.tipos_pago?.nombre ?? "Sin tipo";
+      const tipo = p.tipo_pago?.nombre ?? "Sin tipo";
       if (!acc[tipo]) acc[tipo] = { nombre: tipo, esperado: 0, cobrado: 0 };
       acc[tipo].esperado += p.monto_esperado;
       acc[tipo].cobrado += p.monto_pagado;
@@ -288,17 +288,17 @@ export default function Reportes() {
               <tbody className="divide-y">
                 {pagos.map((p) => (
                   <tr key={p.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-2 font-medium">{p.contratos?.departamentos?.nombre ?? "—"}</td>
+                    <td className="px-4 py-2 font-medium">{p.contrato?.departamento?.nombre ?? "—"}</td>
                     <td className="px-4 py-2 text-gray-600">
-                      {p.contratos?.inquilinos ? `${p.contratos.inquilinos.nombre} ${p.contratos.inquilinos.apellido}` : "—"}
+                      {p.contrato?.inquilino ? `${p.contrato.inquilino.nombre} ${p.contrato.inquilino.apellido}` : "—"}
                     </td>
-                    <td className="px-4 py-2 text-gray-500 capitalize">{p.tipos_pago?.nombre ?? "—"}</td>
+                    <td className="px-4 py-2 text-gray-500 capitalize">{p.tipo_pago?.nombre ?? "—"}</td>
                     <td className="px-4 py-2 text-right">{formatMoney(p.monto_esperado)}</td>
                     <td className="px-4 py-2 text-right">{formatMoney(p.monto_pagado)}</td>
                     <td className="px-4 py-2 text-center">
-                      {p.estados_pago && (
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${estadoBadgeClass(p.estados_pago.nombre)}`}>
-                          {p.estados_pago.nombre}
+                      {p.estado && (
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${estadoBadgeClass(p.estado.nombre)}`}>
+                          {p.estado.nombre}
                         </span>
                       )}
                     </td>
@@ -342,16 +342,16 @@ export default function Reportes() {
               <tbody className="divide-y">
                 {atrasados.map((p) => (
                   <tr key={p.id} className="hover:bg-red-50">
-                    <td className="px-4 py-2 font-medium">{p.contratos?.departamentos?.nombre ?? "—"}</td>
+                    <td className="px-4 py-2 font-medium">{p.contrato?.departamento?.nombre ?? "—"}</td>
                     <td className="px-4 py-2 text-gray-600">
-                      {p.contratos?.inquilinos ? `${p.contratos.inquilinos.nombre} ${p.contratos.inquilinos.apellido}` : "—"}
+                      {p.contrato?.inquilino ? `${p.contrato.inquilino.nombre} ${p.contrato.inquilino.apellido}` : "—"}
                     </td>
                     <td className="px-4 py-2 text-gray-500">{formatPeriodo(p.periodo)}</td>
                     <td className="px-4 py-2 text-right font-semibold text-red-600">{formatMoney(p.monto_esperado - p.monto_pagado)}</td>
                     <td className="px-4 py-2 text-center">
-                      {p.estados_pago && (
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${estadoBadgeClass(p.estados_pago.nombre)}`}>
-                          {p.estados_pago.nombre}
+                      {p.estado && (
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${estadoBadgeClass(p.estado.nombre)}`}>
+                          {p.estado.nombre}
                         </span>
                       )}
                     </td>

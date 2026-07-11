@@ -5,6 +5,7 @@ import Dashboard from "./pages/Dashboard";
 import Usuarios from "./pages/Usuarios";
 import Departamentos from "./pages/Departamentos";
 import Inquilinos from "./pages/Inquilinos";
+import Propietarios from "./pages/Propietarios";
 import Contratos from "./pages/Contratos";
 import Pagos from "./pages/Pagos";
 import Reportes from "./pages/Reportes";
@@ -27,6 +28,7 @@ function App() {
           <Route index element={<Home />} />
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="usuarios" element={<Usuarios />} />
+          <Route path="propietarios" element={<Propietarios />} />
           <Route path="departamentos" element={<Departamentos />} />
           <Route path="/inquilinos" element={<Inquilinos />} />
           <Route path="/contratos" element={<Contratos />} />

@@ -3,7 +3,7 @@ type FooterProps = {
   variant?: "default" | "login";
 };
 
-export default function Footer({ fixed = false, variant = "default" }: FooterProps) {
+export default function Footer({ variant = "default" }: FooterProps) {
   const year = new Date().getFullYear();
 
   // Outer wrapper classes: footer is fixed on small screens (mobile)

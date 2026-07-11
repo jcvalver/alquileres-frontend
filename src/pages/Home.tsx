@@ -51,6 +51,14 @@ const SECTIONS: Section[] = [
     color: "border-yellow-400",
   },
   {
+    to: "/propietarios",
+    title: "Propietarios",
+    description:
+      "Gestioná los propietarios del sistema: información de contacto, DNI, teléfono, correo y estado.",
+    roles: ["admin"],
+    color: "border-cyan-400",
+  },
+  {
     to: "/reportes",
     title: "Reportes",
     description:
