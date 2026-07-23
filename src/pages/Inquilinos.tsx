@@ -16,6 +16,8 @@ interface Inquilino {
   correo?: string | null;
   direccion?: string | null;
   usuario_id?: string | number | null;
+  propietario_id?: string | number | null;
+  activo?: boolean;
 }
 
 interface PropietarioOption {
@@ -33,6 +35,7 @@ const EMPTY_FORM = {
   correo: "",
   direccion: "",
   propietario_id: "",
+  activo: true,
 };
 
 type FormErrors = Partial<Record<keyof typeof EMPTY_FORM, string>>;
@@ -66,6 +69,8 @@ export default function Inquilinos() {
 
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [showConfirmCreate, setShowConfirmCreate] = useState(false);
+  const [pendingSubmitData, setPendingSubmitData] = useState<any>(null);
 
   useEffect(() => {
     void loadData();
@@ -98,7 +103,7 @@ export default function Inquilinos() {
       if (rol === "admin") {
         const users = await usuariosService.getAll();
         setPropietarios(
-          (Array.isArray(users) ? users : []).filter((u: any) => String(u.rol).toLowerCase() === "propietario")
+          (Array.isArray(users) ? users : []).filter((u: any) => String(u.roles?.nombre || u.rol || "").toLowerCase() === "propietario")
         );
       } else {
         setPropietarios([]);
@@ -126,6 +131,7 @@ export default function Inquilinos() {
       correo: inq.correo || "",
       direccion: inq.direccion || "",
       propietario_id: "",
+      activo: inq.activo !== undefined ? inq.activo : true,
     });
     setErrors({});
     setEditingId(String(inq.id));
@@ -142,8 +148,13 @@ export default function Inquilinos() {
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
-    const { name, value } = e.target;
-    const normalizedValue = name === "dni" || name === "telefono" ? value.replace(/\D/g, "") : value;
+    const { name, value, type } = e.target as any;
+    const normalizedValue = 
+      name === "dni" || name === "telefono" 
+        ? value.replace(/\D/g, "") 
+        : type === "checkbox"
+          ? (e.target as HTMLInputElement).checked
+          : value;
     setForm({ ...form, [name]: normalizedValue });
     if (errors[name as keyof FormErrors]) {
       setErrors((prev) => ({ ...prev, [name]: undefined }));
@@ -183,30 +194,50 @@ export default function Inquilinos() {
       return;
     }
 
+    const payload: any = {
+      nombre: form.nombre,
+      apellido: form.apellido,
+      dni: form.dni,
+      telefono: form.telefono,
+      correo: form.correo,
+      direccion: form.direccion,
+      activo: form.activo,
+    };
+
+    if (rol === "admin" && !editingId) {
+      payload.propietario_id = form.propietario_id;
+    }
+
+    // Si es CREATE, mostrar confirmación
+    if (!editingId) {
+      setPendingSubmitData(payload);
+      setShowConfirmCreate(true);
+      return;
+    }
+
+    // Si es UPDATE, enviar directamente
     setSaving(true);
     try {
-      const payload: any = {
-        nombre: form.nombre,
-        apellido: form.apellido,
-        dni: form.dni,
-        telefono: form.telefono,
-        correo: form.correo,
-        direccion: form.direccion,
-      };
-
-      if (rol === "admin" && !editingId) {
-        payload.propietario_id = form.propietario_id;
-      }
-
-      if (editingId) {
-        await inquilinosService.update(editingId, payload);
-        toast.success("Inquilino actualizado");
-      } else {
-        await inquilinosService.create(payload);
-        toast.success("Inquilino registrado");
-      }
-
+      await inquilinosService.update(editingId, payload);
+      toast.success("Inquilino actualizado");
       closeModal();
+      await loadData();
+    } catch (e: any) {
+      toast.error(e?.message || "Error al guardar");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmSubmit = async () => {
+    if (!pendingSubmitData) return;
+    setSaving(true);
+    try {
+      await inquilinosService.create(pendingSubmitData);
+      toast.success("Inquilino registrado");
+      closeModal();
+      setShowConfirmCreate(false);
+      setPendingSubmitData(null);
       await loadData();
     } catch (e: any) {
       toast.error(e?.message || "Error al guardar");
@@ -304,6 +335,7 @@ export default function Inquilinos() {
                     <th className="px-4 py-3 text-left">Teléfono</th>
                     <th className="px-4 py-3 text-left">Correo</th>
                     <th className="px-4 py-3 text-left">Dirección</th>
+                    <th className="px-4 py-3 text-center">Estado</th>
                     {writeEnabled && <th className="px-4 py-3 text-center">Acciones</th>}
                   </tr>
                 </thead>
@@ -321,6 +353,11 @@ export default function Inquilinos() {
                       <td className="px-4 py-3 text-slate-700">{formatPhonePE(inq.telefono)}</td>
                       <td className="px-4 py-3 text-slate-700">{inq.correo || "—"}</td>
                       <td className="px-4 py-3 text-slate-700">{inq.direccion || "—"}</td>
+                      <td className="px-4 py-3 text-center">
+                        <span className={`text-xs font-semibold px-2 py-1 rounded ${inq.activo ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"}`}>
+                          {inq.activo ? "Activo" : "Inactivo"}
+                        </span>
+                      </td>
                       {writeEnabled && (
                         <td className="px-4 py-3 text-center">
                           <div className="flex justify-center gap-1">
@@ -470,7 +507,7 @@ export default function Inquilinos() {
                       <option value="">Selecciona un propietario</option>
                       {propietarios.map((p) => (
                         <option key={p.id} value={String(p.id)}>
-                          {p.nombre} · {p.email}
+                          {p.nombre} - {p.email}
                         </option>
                       ))}
                     </select>
@@ -482,6 +519,19 @@ export default function Inquilinos() {
                     )}
                   </div>
                 )}
+
+                <div>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      name="activo"
+                      type="checkbox"
+                      checked={form.activo}
+                      onChange={handleChange}
+                      className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span className="text-sm text-gray-700">Activo</span>
+                  </label>
+                </div>
 
                 <div className="flex justify-end gap-3 pt-2">
                   <button
@@ -539,6 +589,92 @@ export default function Inquilinos() {
                   className="px-4 py-2 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
                 >
                   {deleting ? "Eliminando..." : "Eliminar"}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showConfirmCreate && pendingSubmitData && (
+          <motion.div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowConfirmCreate(false);
+            }}
+          >
+            <motion.div
+              className="bg-white rounded-xl shadow-xl w-full max-w-md p-6"
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ duration: 0.18 }}
+            >
+              <h2 className="text-lg font-semibold text-gray-800 mb-4">Confirmar creación de inquilino</h2>
+              <div className="bg-gray-50 rounded-lg p-4 mb-6 text-sm space-y-2 max-h-64 overflow-y-auto">
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Nombre:</span>
+                  <span className="font-medium text-gray-800">{pendingSubmitData.nombre}</span>
+                </div>
+                {pendingSubmitData.apellido && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Apellido:</span>
+                    <span className="font-medium text-gray-800">{pendingSubmitData.apellido}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-gray-600">DNI:</span>
+                  <span className="font-medium text-gray-800">{pendingSubmitData.dni}</span>
+                </div>
+                {pendingSubmitData.telefono && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Teléfono:</span>
+                    <span className="font-medium text-gray-800">{pendingSubmitData.telefono}</span>
+                  </div>
+                )}
+                {pendingSubmitData.correo && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Correo:</span>
+                    <span className="font-medium text-gray-800 truncate">{pendingSubmitData.correo}</span>
+                  </div>
+                )}
+                {pendingSubmitData.direccion && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Dirección:</span>
+                    <span className="font-medium text-gray-800 truncate">{pendingSubmitData.direccion}</span>
+                  </div>
+                )}
+                {rol === "admin" && pendingSubmitData.propietario_id && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Propietario:</span>
+                    <span className="font-medium text-gray-800">{propietarios.find(p => String(p.id) === String(pendingSubmitData.propietario_id))?.nombre || pendingSubmitData.propietario_id}</span>
+                  </div>
+                )}
+                <div className="flex justify-between pt-2 border-t border-gray-200">
+                  <span className="text-gray-600">Estado:</span>
+                  <span className={`font-medium ${pendingSubmitData.activo ? "text-green-600" : "text-red-600"}`}>
+                    {pendingSubmitData.activo ? "Activo" : "Inactivo"}
+                  </span>
+                </div>
+              </div>
+              <p className="text-sm text-gray-500 mb-6">¿Confirmas que todos los datos son correctos?</p>
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setShowConfirmCreate(false)}
+                  className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50 transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={confirmSubmit}
+                  disabled={saving}
+                  className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                >
+                  {saving ? "Guardando..." : "Confirmar"}
                 </button>
               </div>
             </motion.div>
