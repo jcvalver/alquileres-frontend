@@ -29,8 +29,8 @@ function App() {
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="usuarios" element={<Usuarios />} />
           <Route path="propietarios" element={<Propietarios />} />
-          <Route path="departamentos" element={<Departamentos />} />
           <Route path="/inquilinos" element={<Inquilinos />} />
+          <Route path="departamentos" element={<Departamentos />} />
           <Route path="/contratos" element={<Contratos />} />
           <Route path="/pagos" element={<Pagos />} />
           <Route path="/reportes" element={<Reportes />} />
