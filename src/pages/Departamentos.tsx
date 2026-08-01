@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Pencil, Trash2, Plus } from "lucide-react";
 import toast from "react-hot-toast";
 import { departamentosService } from "../services/departamentosService";
+import { propietariosService } from "../services/propietariosService";
 import { canWrite, getRole } from "../lib/auth";
 
 interface Departamento {
@@ -12,6 +13,14 @@ interface Departamento {
   descripcion: string;
   precio_mensual: number;
   tiene_contrato_activo?: boolean;
+  propietario_id?: string;
+  estado?: string;
+  estados_departamento?: { nombre?: string | null } | null;
+}
+
+interface PropietarioOption {
+  id: string | number;
+  nombre: string;
 }
 
 const EMPTY_FORM: Partial<Departamento> = {
@@ -19,15 +28,28 @@ const EMPTY_FORM: Partial<Departamento> = {
   direccion: "",
   descripcion: "",
   precio_mensual: undefined,
+  propietario_id: "",
+  estado: "disponible",
 };
 
 function formatMoney(n: number | string) {
   return Number(n).toLocaleString("es-PE", { style: "currency", currency: "PEN", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+function estadoBadgeClass(estado?: string | null) {
+  switch (estado) {
+    case "disponible":    return "bg-green-100 text-green-700";
+    case "ocupado":       return "bg-blue-100 text-blue-700";
+    case "mantenimiento": return "bg-yellow-100 text-yellow-700";
+    case "inactivo":      return "bg-red-100 text-red-600";
+    default:              return "bg-gray-100 text-gray-500";
+  }
+}
+
 export default function Departamentos() {
   const [departamentos, setDepartamentos] = useState<Departamento[]>([]);
   const [miDepartamento, setMiDepartamento] = useState<Departamento | null>(null);
+  const [propietarios, setPropietarios] = useState<PropietarioOption[]>([]);
   const [error, setError] = useState<string>("");
 
   // Modal crear/editar
@@ -49,6 +71,7 @@ export default function Departamentos() {
       loadMiDepartamento();
     } else {
       loadDepartamentos();
+      if (rol === "admin") loadPropietarios();
     }
   }, []);
 
@@ -79,6 +102,15 @@ export default function Departamentos() {
     }
   };
 
+  const loadPropietarios = async () => {
+    try {
+      const data = await propietariosService.getAll();
+      setPropietarios(Array.isArray(data) ? data : []);
+    } catch {
+      // non-critical, form will show empty dropdown
+    }
+  };
+
   const loadMiDepartamento = async () => {
     try {
       setError("");
@@ -101,7 +133,10 @@ export default function Departamentos() {
   };
 
   const openEdit = (dep: Departamento) => {
-    setForm({ ...dep });
+    setForm({
+      ...dep,
+      estado: dep.estados_departamento?.nombre || dep.estado || "disponible",
+    });
     setEditingId(dep.id);
     setModalOpen(true);
   };
@@ -116,12 +151,16 @@ export default function Departamentos() {
     e.preventDefault();
     if (!writeEnabled || saving) return;
     setSaving(true);
-    const payload = {
+    const payload: Record<string, any> = {
       nombre: form.nombre,
       direccion: form.direccion,
       descripcion: form.descripcion,
       precio_mensual: form.precio_mensual,
+      estado: form.estado || "disponible",
     };
+    if (!editingId && rol === "admin" && form.propietario_id) {
+      payload.propietario_id = form.propietario_id;
+    }
     try {
       if (editingId) {
         await departamentosService.update(editingId, payload);
@@ -221,7 +260,7 @@ export default function Departamentos() {
               <div className="sm:hidden space-y-3 p-4">
                 {departamentos.map((dep) => (
                   <div key={dep.id} className="bg-white border rounded-lg p-3 shadow-sm">
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center justify-between">
                       <div className="flex-1">
                         <div className="text-sm font-semibold text-slate-800 truncate">{dep.nombre}</div>
                         <div className="text-xs text-slate-600 mt-1">{dep.descripcion}</div>
@@ -229,6 +268,9 @@ export default function Departamentos() {
                       <div className="text-right">
                         <div className="text-sm font-semibold">{formatMoney(dep.precio_mensual)}</div>
                         <div className="text-xs text-slate-500 mt-1">{dep.tiene_contrato_activo ? "Activo" : "Sin contrato"}</div>
+                        <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold ${estadoBadgeClass(dep.estados_departamento?.nombre || dep.estado)}`}>
+                          {dep.estados_departamento?.nombre || dep.estado || "—"}
+                        </span>
                       </div>
                     </div>
 
@@ -255,6 +297,7 @@ export default function Departamentos() {
                       <th className="px-4 py-3 text-left">Descripción</th>
                       <th className="px-4 py-3 text-left">Dirección</th>
                       <th className="px-4 py-3 text-right">Precio mensual</th>
+                      <th className="px-4 py-3 text-center">Estado</th>
                       <th className="px-4 py-3 text-center">Contrato</th>
                       {writeEnabled && <th className="px-4 py-3 text-center">Acciones</th>}
                     </tr>
@@ -267,6 +310,11 @@ export default function Departamentos() {
                         <td className="px-4 py-3 text-slate-600">{dep.descripcion}</td>
                         <td className="px-4 py-3 text-slate-700">{dep.direccion}</td>
                         <td className="px-4 py-3 text-right font-semibold text-slate-800">{formatMoney(dep.precio_mensual)}</td>
+                        <td className="px-4 py-3 text-center">
+                          <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${estadoBadgeClass(dep.estados_departamento?.nombre || dep.estado)}`}>
+                            {dep.estados_departamento?.nombre || dep.estado || "—"}
+                          </span>
+                        </td>
                         <td className="px-4 py-3 text-center">
                           <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${dep.tiene_contrato_activo ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
                             {dep.tiene_contrato_activo ? "Activo" : "Sin contrato"}
@@ -301,6 +349,17 @@ export default function Departamentos() {
             <motion.div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6" initial={{ opacity: 0, scale: 0.95, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 12 }} transition={{ duration: 0.18 }}>
               <h2 className="text-lg font-semibold text-gray-800 mb-5">{editingId ? "Editar departamento" : "Nuevo departamento"}</h2>
               <form onSubmit={handleSubmit} className="space-y-4">
+                {!editingId && rol === "admin" && (
+                  <div>
+                    <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Propietario <span className="text-red-400">*</span></label>
+                    <select value={form.propietario_id || ""} onChange={(e) => setForm({ ...form, propietario_id: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" required>
+                      <option value="">Seleccionar propietario...</option>
+                      {propietarios.map((p) => (
+                        <option key={String(p.id)} value={String(p.id)}>{p.nombre}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div>
                   <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Nombre</label>
                   <input ref={firstInputRef} type="text" value={form.nombre || ""} onChange={(e) => setForm({ ...form, nombre: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" required />
@@ -316,6 +375,15 @@ export default function Departamentos() {
                 <div>
                   <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Precio mensual (PEN)</label>
                   <input type="number" min={0} value={form.precio_mensual ?? ""} onChange={(e) => setForm({ ...form, precio_mensual: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" required />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Estado</label>
+                  <select value={form.estado || "disponible"} onChange={(e) => setForm({ ...form, estado: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                    <option value="disponible">Disponible</option>
+                    <option value="ocupado">Ocupado</option>
+                    <option value="mantenimiento">Mantenimiento</option>
+                    <option value="inactivo">Inactivo</option>
+                  </select>
                 </div>
                 <div className="flex justify-end gap-3 pt-2">
                   <button type="button" onClick={closeModal} className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50 transition-colors">Cancelar</button>

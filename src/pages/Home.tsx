@@ -22,7 +22,7 @@ const SECTIONS: Section[] = [
     to: "/departamentos",
     title: "Departamentos",
     description:
-      "Listado de unidades disponibles y alquiladas. Visualizá si cada departamento tiene un contrato activo.",
+      "Listado de unidades disponibles y alquiladas. Visualiza si cada departamento tiene un contrato activo.",
     roles: ["admin", "propietario", "inquilino"],
     color: "border-indigo-400",
   },
@@ -30,7 +30,7 @@ const SECTIONS: Section[] = [
     to: "/contratos",
     title: "Contratos",
     description:
-      "Gestioná los contratos de alquiler: fechas de inicio y fin, inquilino asignado, estado y condiciones.",
+      "Gestiona los contratos de alquiler: fechas de inicio y fin, inquilino asignado, estado y condiciones.",
     roles: ["admin", "propietario", "inquilino"],
     color: "border-purple-400",
   },
@@ -38,7 +38,7 @@ const SECTIONS: Section[] = [
     to: "/pagos",
     title: "Pagos",
     description:
-      "Registrá y consultá los pagos de alquiler por contrato. Filtrá por período, tipo y estado de cobro.",
+      "Registra y consulta los pagos de alquiler por contrato. Filtra por período, tipo y estado de cobro.",
     roles: ["admin", "propietario", "inquilino"],
     color: "border-green-400",
   },
@@ -46,7 +46,7 @@ const SECTIONS: Section[] = [
     to: "/inquilinos",
     title: "Inquilinos",
     description:
-      "Administrá los datos de cada inquilino: información de contacto, DNI y contratos asociados.",
+      "Administra los datos de cada inquilino: información de contacto, DNI y contratos asociados.",
     roles: ["admin", "propietario"],
     color: "border-yellow-400",
   },
@@ -54,7 +54,7 @@ const SECTIONS: Section[] = [
     to: "/propietarios",
     title: "Propietarios",
     description:
-      "Gestioná los propietarios del sistema: información de contacto, DNI, teléfono, correo y estado.",
+      "Gestiona los propietarios del sistema: información de contacto, DNI, teléfono, correo y estado.",
     roles: ["admin"],
     color: "border-cyan-400",
   },
@@ -62,7 +62,7 @@ const SECTIONS: Section[] = [
     to: "/reportes",
     title: "Reportes",
     description:
-      "Analizá la cobranza por período: montos esperados vs cobrados, pagos atrasados y evolución mensual.",
+      "Analiza la cobranza por período: montos esperados vs cobrados, pagos atrasados y evolución mensual.",
     roles: ["admin", "propietario"],
     color: "border-orange-400",
   },
@@ -70,7 +70,7 @@ const SECTIONS: Section[] = [
     to: "/usuarios",
     title: "Usuarios",
     description:
-      "Gestioná las cuentas de acceso al sistema: creación de usuarios, asignación de roles y contraseñas.",
+      "Gestiona las cuentas de acceso al sistema: creación de usuarios, asignación de roles y contraseñas.",
     roles: ["admin"],
     color: "border-red-400",
   },
@@ -108,9 +108,9 @@ export default function Home() {
 
       {/* ── Descripción general ── */}
       <div>
-        <h2 className="text-lg font-semibold text-gray-700 mb-1">¿Qué podés hacer?</h2>
+        <h2 className="text-lg font-semibold text-gray-700 mb-1">¿Qué puedes hacer?</h2>
         <p className="text-sm text-gray-500">
-          A continuación encontrás las secciones disponibles para tu perfil. Hacé clic en
+          A continuación encontrarás las secciones disponibles para tu perfil. Haz clic en
           cualquier tarjeta para ir directamente.
         </p>
       </div>

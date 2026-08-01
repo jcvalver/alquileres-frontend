@@ -950,6 +950,12 @@ export default function PagosPorContrato() {
       <h1 className="text-2xl font-bold mb-6 text-primary">
         Pagos por Contrato
       </h1>
+      {/* Empty state when no contracts with payments */}
+      {data.length === 0 && (
+        <div className="bg-white rounded-xl shadow-md border border-gray-200 ring-1 ring-gray-100 p-6">
+          <p className="text-sm text-gray-400 text-center">No hay pagos registrados.</p>
+        </div>
+      )}
       <div className="space-y-3">
         {data.map((contrato) => {
           const isOpen = openAccordion === String(contrato.contrato_id);
@@ -1107,7 +1113,14 @@ export default function PagosPorContrato() {
                             </tr>
                           </thead>
                           <tbody>
-                            {pagosFiltrados.map((p) => {
+                            {pagosFiltrados.length === 0 ? (
+                              <tr>
+                                <td colSpan={6} className="p-6 text-center text-sm text-gray-400">
+                                  No hay pagos registrados para este filtro.
+                                </td>
+                              </tr>
+                            ) : (
+                              pagosFiltrados.map((p) => {
                               // table is now read-only; edits happen via modal
 
                               return (
@@ -1225,7 +1238,8 @@ export default function PagosPorContrato() {
                                   </td>
                                 </tr>
                               );
-                            })}
+                            })
+                            )}
                           </tbody>
                         </table>
                       </div>

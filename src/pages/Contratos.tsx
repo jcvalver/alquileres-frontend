@@ -15,9 +15,9 @@ type Contrato = {
   fecha_fin?: string | null;
   monto_mensual: number | string;
   dia_vencimiento: number;
-  estado?: { nombre?: string | null } | null;
-  departamento?: { nombre?: string | null } | null;
-  inquilino?: { nombre?: string | null; apellido?: string | null } | null;
+  estados_contrato?: { nombre?: string | null } | null;
+  departamentos?: { nombre?: string | null } | null;
+  inquilinos?: { nombre?: string | null; apellido?: string | null } | null;
 };
 
 type DepartamentoOption = {
@@ -46,14 +46,19 @@ type FormErrors = Partial<Record<keyof typeof EMPTY_FORM, string>>;
 function toInputDate(raw?: string | null) {
   if (!raw) return "";
   const s = String(raw);
-  return s.includes("T") ? s.split("T")[0] : s;
+  // Extract date part without timezone conversion
+  // Handles both "YYYY-MM-DD" and "YYYY-MM-DDTHH:mm:ss.sssZ" formats
+  return s.split("T")[0];
 }
 
 function formatDate(raw?: string | null) {
   if (!raw) return "—";
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("es-PE");
+  const s = String(raw);
+  const datePart = s.split("T")[0]; // Extract YYYY-MM-DD without timezone
+  const [year, month, day] = datePart.split("-");
+  if (!year || !month || !day) return "—";
+  // Format as DD/MM/YYYY in local timezone context
+  return `${day}/${month}/${year}`;
 }
 
 function formatMoney(n: number | string) {
@@ -153,7 +158,7 @@ export default function Contratos() {
       fecha_fin: toInputDate(c.fecha_fin),
       monto_mensual: String(c.monto_mensual ?? ""),
       dia_vencimiento: String(c.dia_vencimiento ?? 5),
-      estado: c.estado?.nombre || "activo",
+      estado: c.estados_contrato?.nombre || "activo",
     });
     setErrors({});
     setEditId(String(c.id));
@@ -258,8 +263,8 @@ export default function Contratos() {
   };
 
   const inquilinoLabel = (c: Contrato) => {
-    const n = c.inquilino?.nombre || "";
-    const a = c.inquilino?.apellido || "";
+    const n = c.inquilinos?.nombre || "";
+    const a = c.inquilinos?.apellido || "";
     const full = `${n} ${a}`.trim();
     return full || "—";
   };
@@ -307,7 +312,7 @@ export default function Contratos() {
                 <div key={String(c.id)} className="bg-white border rounded-lg p-3 shadow-sm">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1">
-                      <div className="text-sm font-semibold text-slate-800 truncate">{c.departamento?.nombre || "—"}</div>
+                      <div className="text-sm font-semibold text-slate-800 truncate">{c.departamentos?.nombre || "—"}</div>
                       <div className="text-xs text-slate-600 mt-1">{inquilinoLabel(c)}</div>
                     </div>
                     <div className="text-right">
@@ -320,7 +325,7 @@ export default function Contratos() {
                     <div><span className="text-xs text-gray-400">Inicio</span> <div>{formatDate(c.fecha_inicio)}</div></div>
                     <div><span className="text-xs text-gray-400">Fin</span> <div>{formatDate(c.fecha_fin)}</div></div>
                     <div className="pt-1 flex items-center justify-between">
-                      <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${estadoBadgeClass(c.estado?.nombre)}`}>{c.estado?.nombre}</span>
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${estadoBadgeClass(c.estados_contrato?.nombre)}`}>{c.estados_contrato?.nombre}</span>
                       {writeEnabled && (
                         <div className="flex items-center gap-2">
                           <button onClick={() => openEdit(c)} className="px-3 py-1 rounded bg-indigo-50 text-indigo-700 text-sm">Editar</button>
@@ -353,7 +358,7 @@ export default function Contratos() {
                   {contratos.map((c, idx) => (
                     <tr key={c.id} className="odd:bg-white even:bg-slate-50/60 hover:bg-indigo-50/60 transition-colors">
                       <td className="px-4 py-3 text-center text-slate-400">{idx + 1}</td>
-                      <td className="px-4 py-3 text-slate-800 font-semibold">{c.departamento?.nombre || "—"}</td>
+                      <td className="px-4 py-3 text-slate-800 font-semibold">{c.departamentos?.nombre || "—"}</td>
                       <td className="px-4 py-3 text-slate-700">
                         <span className="inline-flex items-center gap-2">
                           <FileText size={14} className="text-slate-400" />
@@ -365,8 +370,8 @@ export default function Contratos() {
                       <td className="px-4 py-3 text-right font-semibold text-slate-800">{formatMoney(c.monto_mensual)}</td>
                       <td className="px-4 py-3 text-center text-slate-700">{c.dia_vencimiento}</td>
                       <td className="px-4 py-3 text-center">
-                        <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${estadoBadgeClass(c.estado?.nombre)}`}>
-                          {c.estado?.nombre}
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${estadoBadgeClass(c.estados_contrato?.nombre)}`}>
+                          {c.estados_contrato?.nombre}
                         </span>
                       </td>
                       {writeEnabled && (

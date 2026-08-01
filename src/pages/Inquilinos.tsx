@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Pencil, Plus, Trash2, UserRound } from "lucide-react";
 import toast from "react-hot-toast";
 import { inquilinosService } from "../services/inquilinosService";
-import { usuariosService } from "../services/usuariosService";
+import { propietariosService } from "../services/propietariosService";
 import { canWrite, getRole } from "../lib/auth";
 
 interface Inquilino {
@@ -23,8 +23,7 @@ interface Inquilino {
 interface PropietarioOption {
   id: string | number;
   nombre: string;
-  email: string;
-  rol: string;
+  correo?: string | null;
 }
 
 const EMPTY_FORM = {
@@ -101,10 +100,8 @@ export default function Inquilinos() {
       setInquilinos(Array.isArray(list) ? list : []);
 
       if (rol === "admin") {
-        const users = await usuariosService.getAll();
-        setPropietarios(
-          (Array.isArray(users) ? users : []).filter((u: any) => String(u.roles?.nombre || u.rol || "").toLowerCase() === "propietario")
-        );
+        const list = await propietariosService.getAll();
+        setPropietarios(Array.isArray(list) ? list : []);
       } else {
         setPropietarios([]);
       }
@@ -130,7 +127,7 @@ export default function Inquilinos() {
       telefono: inq.telefono || "",
       correo: inq.correo || "",
       direccion: inq.direccion || "",
-      propietario_id: "",
+      propietario_id: String(inq.propietario_id || ""),
       activo: inq.activo !== undefined ? inq.activo : true,
     });
     setErrors({});
@@ -178,7 +175,7 @@ export default function Inquilinos() {
 
     if (form.direccion && form.direccion.trim().length > 100) nextErrors.direccion = "Máximo 100 caracteres";
 
-    if (rol === "admin" && !editingId && !form.propietario_id) {
+    if (rol === "admin" && !form.propietario_id) {
       nextErrors.propietario_id = "Debes seleccionar un propietario";
     }
 
@@ -204,7 +201,7 @@ export default function Inquilinos() {
       activo: form.activo,
     };
 
-    if (rol === "admin" && !editingId) {
+    if (rol === "admin") {
       payload.propietario_id = form.propietario_id;
     }
 
@@ -494,7 +491,7 @@ export default function Inquilinos() {
                   {errors.direccion && <p className="mt-1 text-xs text-red-600">{errors.direccion}</p>}
                 </div>
 
-                {rol === "admin" && !editingId && (
+                {rol === "admin" && (
                   <div>
                     <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Propietario</label>
                     <select
@@ -507,7 +504,7 @@ export default function Inquilinos() {
                       <option value="">Selecciona un propietario</option>
                       {propietarios.map((p) => (
                         <option key={p.id} value={String(p.id)}>
-                          {p.nombre} - {p.email}
+                          {p.nombre}{p.correo ? ` - ${p.correo}` : ""}
                         </option>
                       ))}
                     </select>
@@ -515,6 +512,11 @@ export default function Inquilinos() {
                     {propietarios.length === 0 && (
                       <p className="text-xs text-gray-400 mt-1">
                         No hay propietarios disponibles para asignar.
+                      </p>
+                    )}
+                    {editingId && (
+                      <p className="text-xs text-amber-600 mt-1">
+                        ⚠ El cambio de propietario solo se permite si el inquilino no tiene contratos activos.
                       </p>
                     )}
                   </div>
