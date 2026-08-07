@@ -19,17 +19,17 @@ export default function Footer({ variant = "default" }: FooterProps) {
     .filter(Boolean)
     .join(" ");
 
-  const innerPadding = variant === "login" ? "px-6 py-6" : "px-6 py-4";
+  const innerPadding = variant === "login" ? "px-6 py-3" : "px-6 py-4";
 
   return (
     <footer className={outer}>
-      <div className={`max-w-6xl mx-auto ${innerPadding} flex items-center justify-between gap-3 overflow-x-auto`}> 
-        <div className="text-sm text-gray-600 whitespace-nowrap">© {year} VALVIA· Todos los derechos reservados.</div>
-
-        <div className="flex items-center gap-4 text-sm text-gray-500 whitespace-nowrap">
+      <div className={`max-w-6xl mx-auto ${innerPadding} ${variant === "login" ? "flex flex-col items-center justify-center gap-2" : "flex items-center justify-between gap-3 overflow-x-auto"}`}> 
+        <div className={`flex ${variant === "login" ? "flex-col items-center gap-1" : "items-center gap-4"} text-sm text-gray-500`}>
           <a href="#" className="hover:underline">Política de privacidad</a>
           <a href="#" className="hover:underline">Términos</a>
         </div>
+
+        <div className="text-sm text-gray-600 text-center">© {year} VALVIA· Todos los derechos reservados.</div>
       </div>
     </footer>
   );

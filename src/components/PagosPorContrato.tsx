@@ -52,8 +52,19 @@ interface ContratoPagos {
   contrato_id: number;
   inquilino: string;
   departamento: string;
+  estado_contrato?: { nombre?: string | null };
   pagos: Pago[];
 }
+
+// Helper function to generate contract code
+const generateContratoCode = (id: number) => `C-${String(id).padStart(5, '0')}`;
+
+// Helper to determine if tipo_pago is "alquiler" (case-insensitive)
+const isAlquiler = (tipoNombre?: string): boolean => {
+  if (!tipoNombre) return false;
+  const normalized = tipoNombre.toLowerCase();
+  return normalized.includes("alquiler") || normalized.includes("renta");
+};
 
 export default function PagosPorContrato() {
   const [data, setData] = useState<ContratoPagos[]>([]);
@@ -528,11 +539,27 @@ export default function PagosPorContrato() {
       return;
     }
     const pago = (form as any) ?? nuevoPago[contratoId];
-    // establecer un monto esperado por defecto si no viene
-    pago.monto_esperado = pago.monto_esperado ?? 1000;
+    
+    const tipoSeleccionado = tipos.find((t) => t.id === pago.tipo_pago_id);
+    
+    // Auto-fill monto_esperado según tipo
+    if (isAlquiler(tipoSeleccionado?.nombre)) {
+      // Para alquiler, usar monto_pagado como referencia
+      if (!pago?.monto_esperado) {
+        pago.monto_esperado = pago.monto_pagado;
+      }
+    } else {
+      // Para otros tipos, usar el monto_pagado como monto_esperado
+      pago.monto_esperado = pago.monto_pagado;
+    }
+    
+    if (!pago?.monto_esperado || Number(pago.monto_esperado) <= 0) {
+      showToast("Completa los campos requeridos (tipo, monto pagado, fecha)", "error");
+      return;
+    }
 
     if (!pago?.periodo || pago.monto_pagado === undefined || !pago?.fecha_pago) {
-      showToast("Completa al menos periodo, monto o fecha de pago", "error");
+      showToast("Completa período, monto pagado y fecha de pago", "error");
       return;
     }
 
@@ -667,7 +694,19 @@ export default function PagosPorContrato() {
       (t) => !t.contrato_id || t.contrato_id === contratoId
     );
     setModalTipos(availableForContrato);
-    setModalForm(nuevoPago[contratoId] ?? {});
+    
+    // Get saved form or start fresh
+    const savedForm = nuevoPago[contratoId] ?? {};
+    
+    // If no tipo_pago selected yet, pre-select alquiler if available
+    if (!savedForm.tipo_pago_id) {
+      const alquilerTipo = availableForContrato.find((t) => isAlquiler(t.nombre));
+      if (alquilerTipo) {
+        savedForm.tipo_pago_id = alquilerTipo.id;
+      }
+    }
+    
+    setModalForm(savedForm);
     setModalContratoId(contratoId);
     setModalEditingPagoId(null);
     setModalOpen(true);
@@ -1009,7 +1048,7 @@ export default function PagosPorContrato() {
                 }`}
               >
                 <span>
-                  Contrato #{contrato.contrato_id} — {contrato.inquilino} (
+                  Contrato #{generateContratoCode(contrato.contrato_id)} — {contrato.inquilino} (
                   {contrato.departamento})
                 </span>
                 <motion.span
@@ -1087,14 +1126,20 @@ export default function PagosPorContrato() {
 
                         {/* Botón a la derecha, alineado con las tabs */}
                         <div className="flex-shrink-0">
-                          {writeEnabled && (
-                            <Button
-                              onClick={() => openModalForContrato(contratoId)}
-                              className="bg-primary text-white px-3 py-1 rounded-md shadow-sm hover:shadow-md transition hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/25"
-                            >
-                              ➕
-                            </Button>
-                          )}
+                          {writeEnabled && (() => {
+                            const isContratoFinalizado = contrato.estado_contrato?.nombre?.toLowerCase() === "finalizado";
+                            return (
+                              <div title={isContratoFinalizado ? "No se pueden agregar pagos a contratos finalizados" : ""}>
+                                <Button
+                                  onClick={() => openModalForContrato(contratoId)}
+                                  disabled={isContratoFinalizado}
+                                  className={isContratoFinalizado ? "opacity-50 cursor-not-allowed" : "bg-primary text-white px-3 py-1 rounded-md shadow-sm hover:shadow-md transition hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary/25"}
+                                >
+                                  ➕
+                                </Button>
+                              </div>
+                            );
+                          })()}
                         </div>
                       </div>
 
@@ -1279,10 +1324,13 @@ export default function PagosPorContrato() {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <Select
                         value={modalForm.tipo_pago_id ? String(modalForm.tipo_pago_id) : ""}
-                        onValueChange={(value) => setModalForm((prev) => ({ ...prev, tipo_pago_id: value ? parseInt(value) : undefined }))}
+                        onValueChange={(value) => {
+                          const tipoId = value ? parseInt(value) : undefined;
+                          setModalForm((prev) => ({ ...prev, tipo_pago_id: tipoId }));
+                        }}
                       >
                         <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Tipo" />
+                          <SelectValue placeholder="Tipo *" />
                         </SelectTrigger>
                         <SelectContent>
                           {modalTipos.map((tipo) => (
@@ -1313,7 +1361,7 @@ export default function PagosPorContrato() {
                         type="number"
                         value={modalForm.monto_pagado ?? ""}
                         onChange={(e) => setModalForm((prev) => ({ ...prev, monto_pagado: parseFloat(e.target.value) }))}
-                        placeholder="Monto pagado"
+                        placeholder="Monto pagado *"
                       />
                     </div>
                   </div>

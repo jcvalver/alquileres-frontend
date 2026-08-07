@@ -23,6 +23,7 @@ type Contrato = {
 type DepartamentoOption = {
   id: string | number;
   nombre: string;
+  precio_mensual: number | string;
 };
 
 type InquilinoOption = {
@@ -71,11 +72,12 @@ function formatMoney(n: number | string) {
 }
 
 function estadoBadgeClass(estado?: string | null) {
-  const s = String(estado || "").toLowerCase();
-  if (s.includes("activo")) return "bg-green-100 text-green-700";
-  if (s.includes("pendiente")) return "bg-yellow-100 text-yellow-700";
-  if (s.includes("final")) return "bg-gray-100 text-gray-600";
-  return "bg-slate-100 text-slate-600";
+  switch (estado) {
+    case "activo":     return "bg-green-100 text-green-700";
+    case "vencido":    return "bg-yellow-100 text-yellow-700";
+    case "finalizado": return "bg-gray-100 text-gray-600";
+    default:           return "bg-slate-100 text-slate-600";
+  }
 }
 
 export default function Contratos() {
@@ -174,7 +176,17 @@ export default function Contratos() {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+    setForm((prev) => {
+      const updated = { ...prev, [name]: value };
+      // Auto-fill precio mensual when departamento is selected
+      if (name === "departamento_id" && value) {
+        const selectedDept = departamentos.find((d) => String(d.id) === value);
+        if (selectedDept) {
+          updated.monto_mensual = String(selectedDept.precio_mensual);
+        }
+      }
+      return updated;
+    });
     if (errors[name as keyof FormErrors]) {
       setErrors((prev) => ({ ...prev, [name]: undefined }));
     }
@@ -325,7 +337,7 @@ export default function Contratos() {
                     <div><span className="text-xs text-gray-400">Inicio</span> <div>{formatDate(c.fecha_inicio)}</div></div>
                     <div><span className="text-xs text-gray-400">Fin</span> <div>{formatDate(c.fecha_fin)}</div></div>
                     <div className="pt-1 flex items-center justify-between">
-                      <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${estadoBadgeClass(c.estados_contrato?.nombre)}`}>{c.estados_contrato?.nombre}</span>
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${estadoBadgeClass(c.estados_contrato?.nombre)}`}>{c.estados_contrato?.nombre}</span>
                       {writeEnabled && (
                         <div className="flex items-center gap-2">
                           <button onClick={() => openEdit(c)} className="px-3 py-1 rounded bg-indigo-50 text-indigo-700 text-sm">Editar</button>
@@ -348,7 +360,7 @@ export default function Contratos() {
                     <th className="px-4 py-3 text-left">Inquilino</th>
                     <th className="px-4 py-3 text-left">Inicio</th>
                     <th className="px-4 py-3 text-left">Fin</th>
-                    <th className="px-4 py-3 text-right">Monto</th>
+                    <th className="px-4 py-3 text-right">Precio mensual</th>
                     <th className="px-4 py-3 text-center">Vence</th>
                     <th className="px-4 py-3 text-center">Estado</th>
                     {writeEnabled && <th className="px-4 py-3 text-center">Acciones</th>}
@@ -370,7 +382,7 @@ export default function Contratos() {
                       <td className="px-4 py-3 text-right font-semibold text-slate-800">{formatMoney(c.monto_mensual)}</td>
                       <td className="px-4 py-3 text-center text-slate-700">{c.dia_vencimiento}</td>
                       <td className="px-4 py-3 text-center">
-                        <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${estadoBadgeClass(c.estados_contrato?.nombre)}`}>
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${estadoBadgeClass(c.estados_contrato?.nombre)}`}>
                           {c.estados_contrato?.nombre}
                         </span>
                       </td>
@@ -496,7 +508,7 @@ export default function Contratos() {
                 </div>
 
                 <div>
-                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Monto mensual (PEN)</label>
+                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Precio mensual (PEN)</label>
                   <input
                     type="number"
                     min={0}
@@ -535,7 +547,7 @@ export default function Contratos() {
                     required
                   >
                     <option value="activo">Activo</option>
-                    <option value="pendiente">Pendiente</option>
+                    <option value="vencido">Vencido</option>
                     <option value="finalizado">Finalizado</option>
                   </select>
                 </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Pencil, Trash2, Plus } from "lucide-react";
+import { Pencil, Trash2, Plus, Home } from "lucide-react";
 import toast from "react-hot-toast";
 import { departamentosService } from "../services/departamentosService";
 import { propietariosService } from "../services/propietariosService";
@@ -194,9 +194,14 @@ export default function Departamentos() {
   };
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-5xl">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-800">Departamentos</h1>
+    <div className="p-4 sm:p-6 space-y-6 max-w-6xl">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800">Departamentos</h1>
+          <p className="text-sm text-gray-500 mt-1">
+            Gestión de Departamentos registrados en el sistema
+          </p>
+        </div>
         {writeEnabled && rol !== "inquilino" && (
           <button
             onClick={openCreate}
@@ -289,7 +294,7 @@ export default function Departamentos() {
 
               {/* Desktop/tablet */}
               <div className="hidden sm:block overflow-x-auto">
-                <table className="w-full text-sm min-w-[880px]">
+                <table className="w-full text-sm min-w-[900px]">
                   <thead className="bg-slate-100 text-slate-600 uppercase text-xs border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-3 text-center w-10">#</th>
@@ -306,7 +311,12 @@ export default function Departamentos() {
                     {departamentos.map((dep, idx) => (
                       <tr key={dep.id} className="odd:bg-white even:bg-slate-50/60 hover:bg-indigo-50/60 transition-colors">
                         <td className="px-4 py-3 text-center text-slate-400">{idx + 1}</td>
-                        <td className="px-4 py-3 font-semibold text-slate-800">{dep.nombre}</td>
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-slate-800 flex items-center gap-2">
+                            <Home size={15} className="text-slate-400" />
+                            {dep.nombre}
+                          </div>
+                        </td>
                         <td className="px-4 py-3 text-slate-600">{dep.descripcion}</td>
                         <td className="px-4 py-3 text-slate-700">{dep.direccion}</td>
                         <td className="px-4 py-3 text-right font-semibold text-slate-800">{formatMoney(dep.precio_mensual)}</td>
@@ -316,7 +326,7 @@ export default function Departamentos() {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-center">
-                          <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${dep.tiene_contrato_activo ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
+                          <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${dep.tiene_contrato_activo ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-500"}`}>
                             {dep.tiene_contrato_activo ? "Activo" : "Sin contrato"}
                           </span>
                         </td>

@@ -17,7 +17,7 @@ type PagoPeriodo = {
   monto_esperado: number;
   monto_pagado: number;
   estado: { nombre: string } | null;
-  tipo_pago: { nombre: string } | null;
+  tipos_pago: { nombre: string } | null;
   contrato:
     | {
         inquilino: { nombre: string; apellido: string } | null;
@@ -48,9 +48,9 @@ const MESES = [
 ];
 
 function formatMoney(n: number) {
-  return n.toLocaleString("es-AR", {
+  return n.toLocaleString("es-PE", {
     style: "currency",
-    currency: "ARS",
+    currency: "PEN",
     maximumFractionDigits: 0,
   });
 }
@@ -113,7 +113,7 @@ export default function Reportes() {
   // Agrupar por tipo de pago
   const porTipo = Object.values(
     pagos.reduce((acc: Record<string, { nombre: string; esperado: number; cobrado: number }>, p) => {
-      const tipo = p.tipo_pago?.nombre ?? "Sin tipo";
+      const tipo = p.tipos_pago?.nombre ?? "Sin tipo";
       if (!acc[tipo]) acc[tipo] = { nombre: tipo, esperado: 0, cobrado: 0 };
       acc[tipo].esperado += p.monto_esperado;
       acc[tipo].cobrado += p.monto_pagado;
@@ -217,7 +217,7 @@ export default function Reportes() {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={evolucion} barCategoryGap="30%">
                     <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
+                    <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `S/ ${(v / 1000).toFixed(0)}k`} />
                     <Tooltip
                       formatter={(value: number, name: string) => [
                         formatMoney(value),
@@ -292,7 +292,7 @@ export default function Reportes() {
                     <td className="px-4 py-2 text-gray-600">
                       {p.contrato?.inquilino ? `${p.contrato.inquilino.nombre} ${p.contrato.inquilino.apellido}` : "—"}
                     </td>
-                    <td className="px-4 py-2 text-gray-500 capitalize">{p.tipo_pago?.nombre ?? "—"}</td>
+                    <td className="px-4 py-2 text-gray-500 capitalize">{p.tipos_pago?.nombre ?? "—"}</td>
                     <td className="px-4 py-2 text-right">{formatMoney(p.monto_esperado)}</td>
                     <td className="px-4 py-2 text-right">{formatMoney(p.monto_pagado)}</td>
                     <td className="px-4 py-2 text-center">

@@ -40,7 +40,7 @@ type EvolucionItem = {
 };
 
 function formatMoney(n: number) {
-  return n.toLocaleString("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
+  return n.toLocaleString("es-PE", { style: "currency", currency: "PEN", maximumFractionDigits: 0 });
 }
 
 function formatPeriodo(iso: string) {
@@ -164,7 +164,7 @@ export default function Dashboard() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={evolucion} barCategoryGap="30%">
                 <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
+                <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `S/ ${(v / 1000).toFixed(0)}k`} />
                 <Tooltip
                   formatter={(value: number, name: string) => [
                     formatMoney(value),
