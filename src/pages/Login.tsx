@@ -37,50 +37,75 @@ export default function Login() {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center h-screen bg-gray-100 overflow-hidden">
-      <div className="w-full max-w-md px-4 sm:px-0">
-        <form
-          onSubmit={handleSubmit}
-          className="bg-white shadow-md rounded-lg p-6 sm:p-8 w-full"
-        >
-        <h2 className="text-2xl font-bold mb-6 text-center">Iniciar Sesión</h2>
+    <div className="flex flex-col min-h-screen bg-gradient-to-b from-gray-50 to-gray-100">
+      {/* Contenido principal - crece para llenar espacio disponible */}
+      <div className="flex-1 flex items-center justify-center px-4 py-8 pb-32 sm:pb-8">
+        <div className="w-full max-w-lg">
+          <form
+            onSubmit={handleSubmit}
+            className="bg-white shadow-xl rounded-xl sm:rounded-t-xl p-8 sm:p-12 w-full"
+          >
+            <div className="mb-8">
+              <h2 className="text-3xl sm:text-4xl font-bold text-center text-gray-900">
+                Inicia Sesión
+              </h2>
+              <p className="text-center text-gray-500 text-sm mt-2">
+                Accede a tu cuenta de administración
+              </p>
+            </div>
 
-        {error && (
-          <div className="bg-red-100 text-red-700 px-4 py-2 rounded mb-4">
-            {error}
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6">
+                {error}
+              </div>
+            )}
+
+            <div className="mb-6">
+              <label className="block text-gray-700 font-medium mb-3">
+                Correo Electrónico
+              </label>
+              <input
+                type="email"
+                className="w-full border border-gray-300 px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
+                placeholder="admin@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="mb-8">
+              <label className="block text-gray-700 font-medium mb-3">
+                Contraseña
+              </label>
+              <input
+                type="password"
+                className="w-full border border-gray-300 px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full bg-primary hover:bg-primary-dark text-white font-semibold py-4 rounded-lg transition duration-200 shadow-md hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-primary/30"
+            >
+              Entrar
+            </button>
+
+            {/* Footer dentro del formulario en mobile */}
+            <div className="-mx-8 -mb-8 mt-8 px-8 pb-4 pt-3 sm:hidden bg-white rounded-b-xl border-t border-gray-200">
+              <Footer variant="login" />
+            </div>
+          </form>
+
+          {/* Footer como sección separada en desktop */}
+          <div className="hidden sm:block bg-white shadow-xl rounded-b-xl px-8 sm:px-12 pt-4 sm:pt-8 pb-4 sm:pb-6 w-full -mt-1 border-t border-gray-200">
+            <Footer variant="login" />
           </div>
-        )}
-
-        <div className="mb-4">
-          <label className="block text-gray-700 mb-2">Email</label>
-          <input
-            type="email"
-            className="w-full border px-3 py-3 rounded-md"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
         </div>
-
-        <div className="mb-6">
-          <label className="block text-gray-700 mb-2">Contraseña</label>
-          <input
-            type="password"
-            className="w-full border px-3 py-3 rounded-md"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </div>
-
-        <button
-          type="submit"
-          className="w-full bg-primary text-white py-3 rounded-md hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary/30"
-        >
-          Entrar
-        </button>
-        </form>
-        <Footer fixed variant="login" />
       </div>
     </div>
   );

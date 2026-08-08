@@ -114,7 +114,7 @@ export default function PagosPorContrato() {
   ) => {
     const text = await res.text().catch(() => "");
     if (res.status === 401) {
-      return "Tu sesión expiró. Volvé a iniciar sesión.";
+      return "Tu sesión expiró. Vuelve a iniciar sesión.";
     }
     if (res.status === 403) return opts.forbiddenMessage ?? "No tenés permisos.";
     return `${action} (${res.status})${text ? `: ${text}` : ""}`;

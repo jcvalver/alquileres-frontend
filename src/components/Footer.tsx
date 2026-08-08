@@ -9,12 +9,12 @@ export default function Footer({ variant = "default" }: FooterProps) {
   // Outer wrapper classes: footer is fixed on small screens (mobile)
   // and becomes relative on `sm` and above. Variant controls background.
   const outer = [
-    variant === "login" ? "bg-gray-50" : "bg-white",
-    "border-t",
-    // Fixed at bottom on mobile, relative on sm+
-    "fixed bottom-0 left-0 right-0 z-40 sm:relative sm:bottom-auto sm:left-auto sm:right-auto",
+    variant === "login" ? "bg-white" : "bg-white",
+    variant !== "login" ? "border-t" : "",
+    // Fixed at bottom on mobile only if NOT login variant, relative on sm+
+    variant === "login" ? "relative" : "fixed bottom-0 left-0 right-0 z-40 sm:relative sm:bottom-auto sm:left-auto sm:right-auto",
     // subtle backdrop for mobile fixed footer
-    "backdrop-blur-sm bg-white/90 sm:bg-white/100",
+    variant !== "login" ? "backdrop-blur-sm bg-white/90 sm:bg-white/100" : "",
   ]
     .filter(Boolean)
     .join(" ");
