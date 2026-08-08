@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2, UserRound, Eye, EyeOff, Key } from "lucide-react"
 import toast from "react-hot-toast";
 import { usuariosService } from "../services/usuariosService";
 import { inquilinosService } from "../services/inquilinosService";
+import { propietariosService } from "../services/propietariosService";
 import { getRole } from "../lib/auth";
 
 interface Usuario {
@@ -22,7 +23,9 @@ interface PropietarioOption {
   id: string | number;
   nombre: string;
   apellido?: string | null;
-  dni: string;
+  correo?: string | null;
+  dni?: string;
+  usuario_id?: string | number | null;
 }
 
 const EMPTY_FORM = {
@@ -45,7 +48,7 @@ export default function Usuarios() {
 
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [inquilinosDisponibles, setInquilinosDisponibles] = useState<PropietarioOption[]>([]);
-  const [propietariosDisponibles, setPropietariosDisponibles] = useState<PropietarioOption[]>([]);
+  const [propietarios, setPropietarios] = useState<PropietarioOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -110,19 +113,13 @@ export default function Usuarios() {
       const list = await usuariosService.getAll();
       setUsuarios(Array.isArray(list) ? list : []);
 
-      const disp = await inquilinosService.getDisponiblesParaUsuario();
-      setInquilinosDisponibles(Array.isArray(disp) ? disp : []);
+      // Cargar inquilinos disponibles (con usuario_id incluido para filtrar)
+      const inquilDisp = await inquilinosService.getDisponiblesConUsuarioId();
+      setInquilinosDisponibles(Array.isArray(inquilDisp) ? inquilDisp : []);
 
-      // Cargar propietarios disponibles (sin usuario vinculado)
-      try {
-        const resp = await fetch("http://localhost:4000/api/propietarios/disponibles");
-        if (resp.ok) {
-          const propDisp = await resp.json();
-          setPropietariosDisponibles(Array.isArray(propDisp) ? propDisp : []);
-        }
-      } catch {
-        setPropietariosDisponibles([]);
-      }
+      // Cargar propietarios disponibles (con usuario_id incluido para filtrar)
+      const propDisp = await propietariosService.getDisponiblesConUsuarioId();
+      setPropietarios(Array.isArray(propDisp) ? propDisp : []);
     } catch (e: any) {
       setError(e?.message || "Error al cargar usuarios");
       toast.error("Error al cargar datos");
@@ -169,28 +166,7 @@ export default function Usuarios() {
     const { name, value, type } = e.target as any;
     const fieldValue = type === "checkbox" ? (e.target as HTMLInputElement).checked : value;
     
-    // Si es un cambio de rol en modo EDIT, mostrar confirmación
-    if (name === "rol" && editingId) {
-      const currentRol = usuarios.find(u => String(u.id) === editingId)?.rol?.toLowerCase();
-      if (value !== currentRol) {
-        const confirmed = window.confirm(
-          `¿Cambiar el rol de este usuario a ${value.charAt(0).toUpperCase() + value.slice(1)}?\\n\\nSe limpiarán los vínculos anteriores si es necesario.`
-        );
-        if (!confirmed) return;
-        
-        // Limpiar vínculos anteriores
-        setForm({ 
-          ...form, 
-          [name]: fieldValue,
-          inquilino_id: "",
-          propietario_id: "",
-        });
-      } else {
-        setForm({ ...form, [name]: fieldValue });
-      }
-    } else {
-      setForm({ ...form, [name]: fieldValue });
-    }
+    setForm({ ...form, [name]: fieldValue });
     
     if (errors[name as keyof FormErrors]) {
       setErrors((prev) => ({ ...prev, [name]: undefined }));
@@ -628,30 +604,68 @@ export default function Usuarios() {
                     name="rol"
                     value={form.rol}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                    disabled={!!editingId}
+                    className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
+                      editingId ? "bg-gray-100 text-gray-500 cursor-not-allowed" : ""
+                    }`}
                   >
                     <option value="admin">Admin</option>
                     <option value="propietario">Propietario</option>
                     <option value="inquilino">Inquilino</option>
                   </select>
+                  {editingId && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      ℹ️ El rol no se puede cambiar una vez creado el usuario
+                    </p>
+                  )}
                 </div>
 
                 {form.rol === "inquilino" && (
                   <div>
                     <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Vincular Inquilino</label>
-                    <select
-                      name="inquilino_id"
-                      value={form.inquilino_id}
-                      onChange={handleChange}
-                      className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                    >
-                      <option value="">Selecciona un inquilino...</option>
-                      {inquilinosDisponibles.map((i) => (
-                        <option key={i.id} value={String(i.id)}>
-                          {i.nombre} {i.apellido || ""} (DNI {i.dni})
-                        </option>
-                      ))}
-                    </select>
+                    {!editingId && inquilinosDisponibles.filter(i => !i.usuario_id).length === 0 ? (
+                      <>
+                        <select
+                          name="inquilino_id"
+                          value={form.inquilino_id}
+                          onChange={handleChange}
+                          disabled
+                          className="w-full border rounded-lg px-3 py-2 text-sm bg-gray-100 text-gray-500 cursor-not-allowed focus:outline-none"
+                        >
+                          <option value="">No hay inquilinos disponibles</option>
+                        </select>
+                        <p className="text-xs text-amber-600 mt-1">
+                          ⚠️ Todos los inquilinos existentes ya están vinculados. Crea uno nuevo en el módulo de Inquilinos.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <select
+                          name="inquilino_id"
+                          value={form.inquilino_id}
+                          onChange={handleChange}
+                          disabled={!!editingId}
+                          className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
+                            editingId ? "bg-gray-100 text-gray-500 cursor-not-allowed" : ""
+                          }`}
+                        >
+                          <option value="">Selecciona un inquilino...</option>
+                          {inquilinosDisponibles.map((i) => (
+                            // En CREATE: mostrar solo sin usuario_id. En EDIT: mostrar todos
+                            (!editingId && !i.usuario_id || editingId) && (
+                              <option key={i.id} value={String(i.id)}>
+                                {i.nombre}{i.correo ? ` - ${i.correo}` : ""}
+                              </option>
+                            )
+                          ))}
+                        </select>
+                        {editingId && (
+                          <p className="text-xs text-gray-500 mt-1">
+                            ℹ️ La vinculación no se puede cambiar una vez creado el usuario
+                          </p>
+                        )}
+                      </>
+                    )}
                     {errors.inquilino_id && <p className="mt-1 text-xs text-red-600">{errors.inquilino_id}</p>}
                   </div>
                 )}
@@ -659,19 +673,49 @@ export default function Usuarios() {
                 {form.rol === "propietario" && (
                   <div>
                     <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Vincular Propietario</label>
-                    <select
-                      name="propietario_id"
-                      value={form.propietario_id}
-                      onChange={handleChange}
-                      className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                    >
-                      <option value="">Selecciona un propietario...</option>
-                      {propietariosDisponibles.map((p) => (
-                        <option key={p.id} value={String(p.id)}>
-                          {p.nombre} {p.apellido || ""} (DNI {p.dni})
-                        </option>
-                      ))}
-                    </select>
+                    {!editingId && propietarios.filter(p => !p.usuario_id).length === 0 ? (
+                      <>
+                        <select
+                          name="propietario_id"
+                          value={form.propietario_id}
+                          onChange={handleChange}
+                          disabled
+                          className="w-full border rounded-lg px-3 py-2 text-sm bg-gray-100 text-gray-500 cursor-not-allowed focus:outline-none"
+                        >
+                          <option value="">No hay propietarios disponibles</option>
+                        </select>
+                        <p className="text-xs text-amber-600 mt-1">
+                          ⚠️ Todos los propietarios existentes ya están vinculados. Crea uno nuevo en el módulo de Propietarios.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <select
+                          name="propietario_id"
+                          value={form.propietario_id}
+                          onChange={handleChange}
+                          disabled={!!editingId}
+                          className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
+                            editingId ? "bg-gray-100 text-gray-500 cursor-not-allowed" : ""
+                          }`}
+                        >
+                          <option value="">Selecciona un propietario...</option>
+                          {propietarios.map((p) => (
+                            // En CREATE: mostrar solo sin usuario_id. En EDIT: mostrar todos
+                            (!editingId && !p.usuario_id || editingId) && (
+                              <option key={p.id} value={String(p.id)}>
+                                {p.nombre}{p.correo ? ` - ${p.correo}` : ""}
+                              </option>
+                            )
+                          ))}
+                        </select>
+                        {editingId && (
+                          <p className="text-xs text-gray-500 mt-1">
+                            ℹ️ La vinculación no se puede cambiar una vez creado el usuario
+                          </p>
+                        )}
+                      </>
+                    )}
                     {errors.propietario_id && <p className="mt-1 text-xs text-red-600">{errors.propietario_id}</p>}
                   </div>
                 )}

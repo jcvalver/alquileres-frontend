@@ -10,9 +10,15 @@ export const inquilinosService = {
     return res.json();
   },
 
-  async getDisponiblesParaUsuario() {
-    const list = await this.getAll();
-    return (list || []).filter((i: any) => !i.usuario_id);
+  async getDisponiblesConUsuarioId() {
+    // Usar endpoint protegido /api/inquilinos (requiere admin/propietario)
+    // El frontend filtrará para mostrar solo sin usuario_id en CREATE
+    const res = await apiFetch("/api/inquilinos");
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(`Error al obtener inquilinos (${res.status})${text ? `: ${text}` : ""}`);
+    }
+    return res.json();
   },
 
   async getById(id: string) {
