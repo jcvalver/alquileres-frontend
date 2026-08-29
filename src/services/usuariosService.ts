@@ -1,15 +1,16 @@
 import { apiFetch } from "../lib/api";
+import { assertApiOk } from "../lib/errors";
 
 export const usuariosService = {
   getAll: async () => {
     const res = await apiFetch("/api/users");
-    if (!res.ok) throw new Error("Error al obtener usuarios");
+    await assertApiOk(res, "Error al obtener usuarios");
     return res.json();
   },
 
   getById: async (id: bigint) => {
     const res = await apiFetch(`/api/users/${id}`);
-    if (!res.ok) throw new Error("Error al obtener usuario");
+    await assertApiOk(res, "Error al obtener usuario");
     return res.json();
   },
 
@@ -18,7 +19,7 @@ export const usuariosService = {
       method: "POST",
       body: JSON.stringify(usuario),
     });
-    if (!res.ok) throw new Error("Error al crear usuario");
+    await assertApiOk(res, "Error al crear usuario");
     return res.json();
   },
 
@@ -27,13 +28,13 @@ export const usuariosService = {
       method: "PUT",
       body: JSON.stringify(usuario),
     });
-    if (!res.ok) throw new Error("Error al actualizar usuario");
+    await assertApiOk(res, "Error al actualizar usuario");
     return res.json();
   },
 
   remove: async (id: bigint) => {
     const res = await apiFetch(`/api/users/${id}`, { method: "DELETE" });
-    if (!res.ok) throw new Error("Error al eliminar usuario");
+    await assertApiOk(res, "Error al eliminar usuario");
     return res.json();
   },
 };

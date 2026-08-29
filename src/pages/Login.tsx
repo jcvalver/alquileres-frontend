@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Footer from "../components/Footer";
 import { setUser } from "../lib/auth";
+import { getErrorMessage } from "../lib/errors";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -21,8 +22,8 @@ export default function Login() {
       });
 
       if (!res.ok) {
-        const err = await res.json();
-        setError(err.message || "Error al iniciar sesión");
+        const payload = await res.json().catch(() => null);
+        setError(getErrorMessage(payload, "Error al iniciar sesión"));
         return;
       }
 
@@ -32,7 +33,7 @@ export default function Login() {
       setUser(data.user ?? null);
       navigate("/");
     } catch (err) {
-      setError("Error de conexión con el servidor");
+      setError(getErrorMessage(err, "Error de conexión con el servidor"));
     }
   };
 

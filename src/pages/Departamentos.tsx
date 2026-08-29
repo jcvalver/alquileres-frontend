@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import { departamentosService } from "../services/departamentosService";
 import { propietariosService } from "../services/propietariosService";
 import { canWrite, getRole } from "../lib/auth";
+import { getErrorMessage } from "../lib/errors";
 
 interface Departamento {
   id: string;
@@ -101,7 +102,7 @@ export default function Departamentos() {
       const data = await departamentosService.getAll();
       setDepartamentos(Array.isArray(data) ? data : []);
     } catch (e: any) {
-      setError(e?.message || "No se pudieron cargar los departamentos");
+      setError(getErrorMessage(e, "No se pudieron cargar los departamentos"));
     }
   };
 
@@ -125,7 +126,7 @@ export default function Departamentos() {
       }
       setMiDepartamento(dep);
     } catch (e: any) {
-      setError(e?.message || "No se pudo cargar tu departamento actual");
+      setError(getErrorMessage(e, "No se pudo cargar tu departamento actual"));
     }
   };
 
@@ -180,7 +181,7 @@ export default function Departamentos() {
       closeModal();
       loadDepartamentos();
     } catch (e: any) {
-      toast.error(e?.message || "Error al guardar");
+      toast.error(getErrorMessage(e, "Error al guardar"));
     } finally {
       setSaving(false);
     }
@@ -197,7 +198,7 @@ export default function Departamentos() {
       setPendingSubmitData(null);
       loadDepartamentos();
     } catch (e: any) {
-      toast.error(e?.message || "Error al guardar");
+      toast.error(getErrorMessage(e, "Error al guardar"));
     } finally {
       setSaving(false);
     }
@@ -212,7 +213,7 @@ export default function Departamentos() {
       setConfirmId(null);
       loadDepartamentos();
     } catch (e: any) {
-      toast.error(e?.message || "Error al eliminar");
+      toast.error(getErrorMessage(e, "Error al eliminar"));
     } finally {
       setDeleting(false);
     }

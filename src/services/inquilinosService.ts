@@ -1,12 +1,10 @@
 import { apiFetch } from "../lib/api";
+import { assertApiOk } from "../lib/errors";
 
 export const inquilinosService = {
   async getAll() {
     const res = await apiFetch("/api/inquilinos");
-    if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      throw new Error(`Error al obtener inquilinos (${res.status})${text ? `: ${text}` : ""}`);
-    }
+    await assertApiOk(res, "Error al obtener inquilinos");
     return res.json();
   },
 
@@ -14,19 +12,13 @@ export const inquilinosService = {
     // Usar endpoint protegido /api/inquilinos (requiere admin/propietario)
     // El frontend filtrará para mostrar solo sin usuario_id en CREATE
     const res = await apiFetch("/api/inquilinos");
-    if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      throw new Error(`Error al obtener inquilinos (${res.status})${text ? `: ${text}` : ""}`);
-    }
+    await assertApiOk(res, "Error al obtener inquilinos");
     return res.json();
   },
 
   async getById(id: string) {
     const res = await apiFetch(`/api/inquilinos/${id}`);
-    if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      throw new Error(`Error al obtener inquilino (${res.status})${text ? `: ${text}` : ""}`);
-    }
+    await assertApiOk(res, "Error al obtener inquilino");
     return res.json();
   },
 
@@ -35,10 +27,7 @@ export const inquilinosService = {
       method: "POST",
       body: JSON.stringify(data),
     });
-    if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      throw new Error(`Error al crear inquilino (${res.status})${text ? `: ${text}` : ""}`);
-    }
+    await assertApiOk(res, "Error al crear inquilino");
     return res.json();
   },
 
@@ -47,10 +36,7 @@ export const inquilinosService = {
       method: "PUT",
       body: JSON.stringify(data),
     });
-    if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      throw new Error(`Error al actualizar inquilino (${res.status})${text ? `: ${text}` : ""}`);
-    }
+    await assertApiOk(res, "Error al actualizar inquilino");
     return res.json();
   },
 
@@ -58,10 +44,7 @@ export const inquilinosService = {
     const res = await apiFetch(`/api/inquilinos/${id}`, {
       method: "DELETE",
     });
-    if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      throw new Error(`Error al eliminar inquilino (${res.status})${text ? `: ${text}` : ""}`);
-    }
+    await assertApiOk(res, "Error al eliminar inquilino");
     return res.json();
   },
 };
