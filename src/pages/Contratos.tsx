@@ -98,27 +98,35 @@ export default function Contratos() {
 
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [showConfirmCreate, setShowConfirmCreate] = useState(false);
+  const [pendingSubmitData, setPendingSubmitData] = useState<any>(null);
 
-  useEffect(() => {
-    void loadData();
-  }, []);
+  useEffect(() => { loadData(); }, []);
 
   useEffect(() => {
     if (modalOpen) {
-      setTimeout(() => firstInputRef.current?.focus(), 50);
+      setTimeout(() => {
+        firstInputRef.current?.focus();
+      }, 50);
     }
   }, [modalOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (confirmId) setConfirmId(null);
-        else if (modalOpen) closeModal();
+        if (showConfirmCreate) setShowConfirmCreate(false);
+        else if (confirmId) setConfirmId(null);
+        else if (modalOpen) {
+          setModalOpen(false);
+          setEditId(null);
+          setForm({ ...EMPTY_FORM });
+          setErrors({});
+        }
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [modalOpen, confirmId]);
+  }, [modalOpen, confirmId, showConfirmCreate]);
 
   const loadData = async () => {
     setLoading(true);
@@ -225,32 +233,55 @@ export default function Contratos() {
       return;
     }
 
+    // Si es CREATE, mostrar confirmación
+    if (!editId) {
+      const selectedDept = departamentos.find((d) => String(d.id) === form.departamento_id);
+      const selectedInq = inquilinos.find((i) => String(i.id) === form.inquilino_id);
+      setPendingSubmitData({
+        departamento_id: Number(form.departamento_id),
+        inquilino_id: Number(form.inquilino_id),
+        fecha_inicio: form.fecha_inicio,
+        fecha_fin: form.fecha_fin || null,
+        monto_mensual: Number(form.monto_mensual),
+        dia_vencimiento: Number(form.dia_vencimiento),
+        estado: form.estado,
+        departamento_name: selectedDept?.nombre,
+        inquilino_name: selectedInq ? `${selectedInq.nombre}${selectedInq.apellido ? ` ${selectedInq.apellido}` : ""}` : null,
+      });
+      setShowConfirmCreate(true);
+      return;
+    }
+
+    // Si es UPDATE, enviar directamente
     setSaving(true);
     try {
-      if (editId) {
-        const payload = {
-          fecha_inicio: form.fecha_inicio,
-          fecha_fin: form.fecha_fin || null,
-          monto_mensual: Number(form.monto_mensual),
-          dia_vencimiento: Number(form.dia_vencimiento),
-          estado: form.estado,
-        };
-        await contratosService.update(BigInt(editId), payload);
-        toast.success("Contrato actualizado");
-      } else {
-        const payload = {
-          departamento_id: Number(form.departamento_id),
-          inquilino_id: Number(form.inquilino_id),
-          fecha_inicio: form.fecha_inicio,
-          fecha_fin: form.fecha_fin || null,
-          monto_mensual: Number(form.monto_mensual),
-          dia_vencimiento: Number(form.dia_vencimiento),
-          estado: form.estado,
-        };
-        await contratosService.create(payload);
-        toast.success("Contrato creado");
-      }
+      const payload = {
+        fecha_inicio: form.fecha_inicio,
+        fecha_fin: form.fecha_fin || null,
+        monto_mensual: Number(form.monto_mensual),
+        dia_vencimiento: Number(form.dia_vencimiento),
+        estado: form.estado,
+      };
+      await contratosService.update(BigInt(editId), payload);
+      toast.success("Contrato actualizado");
       closeModal();
+      await loadData();
+    } catch (e: any) {
+      toast.error(e?.message || "Error al guardar contrato");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmSubmit = async () => {
+    if (!pendingSubmitData) return;
+    setSaving(true);
+    try {
+      await contratosService.create(pendingSubmitData);
+      toast.success("Contrato creado");
+      closeModal();
+      setShowConfirmCreate(false);
+      setPendingSubmitData(null);
       await loadData();
     } catch (e: any) {
       toast.error(e?.message || "Error al guardar contrato");
@@ -569,6 +600,77 @@ export default function Contratos() {
                   </button>
                 </div>
               </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Modal confirmación crear ── */}
+      <AnimatePresence>
+        {showConfirmCreate && pendingSubmitData && (
+          <motion.div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowConfirmCreate(false);
+            }}
+          >
+            <motion.div
+              className="bg-white rounded-xl shadow-xl w-full max-w-md p-6"
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ duration: 0.18 }}
+            >
+              <h2 className="text-lg font-semibold text-gray-800 mb-4">Confirmar creación de contrato</h2>
+              <div className="bg-gray-50 rounded-lg p-4 mb-6 text-sm space-y-2 max-h-64 overflow-y-auto">
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Departamento:</span>
+                  <span className="font-medium text-gray-800 text-right">{pendingSubmitData.departamento_name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Inquilino:</span>
+                  <span className="font-medium text-gray-800 text-right">{pendingSubmitData.inquilino_name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Inicio:</span>
+                  <span className="font-medium text-gray-800">{formatDate(pendingSubmitData.fecha_inicio)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Fin:</span>
+                  <span className="font-medium text-gray-800">{formatDate(pendingSubmitData.fecha_fin)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Precio/mes:</span>
+                  <span className="font-medium text-gray-800">{formatMoney(pendingSubmitData.monto_mensual)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Vence día:</span>
+                  <span className="font-medium text-gray-800">{pendingSubmitData.dia_vencimiento}</span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-gray-200">
+                  <span className="text-gray-600">Estado:</span>
+                  <span className="font-medium text-gray-800 capitalize">{pendingSubmitData.estado}</span>
+                </div>
+              </div>
+              <p className="text-sm text-gray-500 mb-6">¿Confirmas que todos los datos son correctos?</p>
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setShowConfirmCreate(false)}
+                  className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50 transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={confirmSubmit}
+                  disabled={saving}
+                  className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                >
+                  {saving ? "Guardando..." : "Confirmar"}
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         )}

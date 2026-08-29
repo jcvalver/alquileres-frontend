@@ -62,6 +62,8 @@ export default function Departamentos() {
   // Modal confirmación eliminar
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [showConfirmCreate, setShowConfirmCreate] = useState(false);
+  const [pendingSubmitData, setPendingSubmitData] = useState<any>(null);
 
   const rol = getRole();
   const writeEnabled = canWrite();
@@ -84,13 +86,14 @@ export default function Departamentos() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (confirmId) setConfirmId(null);
+        if (showConfirmCreate) setShowConfirmCreate(false);
+        else if (confirmId) setConfirmId(null);
         else if (modalOpen) closeModal();
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [modalOpen, confirmId]);
+  }, [modalOpen, confirmId, showConfirmCreate]);
 
   const loadDepartamentos = async () => {
     try {
@@ -150,7 +153,7 @@ export default function Departamentos() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!writeEnabled || saving) return;
-    setSaving(true);
+    
     const payload: Record<string, any> = {
       nombre: form.nombre,
       direccion: form.direccion,
@@ -161,15 +164,37 @@ export default function Departamentos() {
     if (!editingId && rol === "admin" && form.propietario_id) {
       payload.propietario_id = form.propietario_id;
     }
+
+    // Si es CREATE, mostrar confirmación
+    if (!editingId) {
+      setPendingSubmitData({ ...payload, propietario_name: form.propietario_id ? propietarios.find(p => p.id === form.propietario_id)?.nombre : null });
+      setShowConfirmCreate(true);
+      return;
+    }
+
+    // Si es UPDATE, enviar directamente
+    setSaving(true);
     try {
-      if (editingId) {
-        await departamentosService.update(editingId, payload);
-        toast.success("Departamento actualizado");
-      } else {
-        await departamentosService.create(payload);
-        toast.success("Departamento creado");
-      }
+      await departamentosService.update(editingId, payload);
+      toast.success("Departamento actualizado");
       closeModal();
+      loadDepartamentos();
+    } catch (e: any) {
+      toast.error(e?.message || "Error al guardar");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmSubmit = async () => {
+    if (!pendingSubmitData) return;
+    setSaving(true);
+    try {
+      await departamentosService.create(pendingSubmitData);
+      toast.success("Departamento creado");
+      closeModal();
+      setShowConfirmCreate(false);
+      setPendingSubmitData(null);
       loadDepartamentos();
     } catch (e: any) {
       toast.error(e?.message || "Error al guardar");
@@ -400,6 +425,73 @@ export default function Departamentos() {
                   <button type="submit" disabled={saving} className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors">{saving ? "Guardando..." : editingId ? "Actualizar" : "Crear"}</button>
                 </div>
               </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Modal confirmación crear ── */}
+      <AnimatePresence>
+        {showConfirmCreate && pendingSubmitData && (
+          <motion.div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowConfirmCreate(false);
+            }}
+          >
+            <motion.div
+              className="bg-white rounded-xl shadow-xl w-full max-w-md p-6"
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ duration: 0.18 }}
+            >
+              <h2 className="text-lg font-semibold text-gray-800 mb-4">Confirmar creación de departamento</h2>
+              <div className="bg-gray-50 rounded-lg p-4 mb-6 text-sm space-y-2 max-h-64 overflow-y-auto">
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Nombre:</span>
+                  <span className="font-medium text-gray-800">{pendingSubmitData.nombre}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Dirección:</span>
+                  <span className="font-medium text-gray-800 text-right">{pendingSubmitData.direccion}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Precio/mes:</span>
+                  <span className="font-medium text-gray-800">{formatMoney(pendingSubmitData.precio_mensual)}</span>
+                </div>
+                {pendingSubmitData.propietario_name && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Propietario:</span>
+                    <span className="font-medium text-gray-800">{pendingSubmitData.propietario_name}</span>
+                  </div>
+                )}
+                <div className="flex justify-between pt-2 border-t border-gray-200">
+                  <span className="text-gray-600">Estado:</span>
+                  <span className="font-medium text-gray-800">
+                    {pendingSubmitData.estado?.charAt(0).toUpperCase() + pendingSubmitData.estado?.slice(1)}
+                  </span>
+                </div>
+              </div>
+              <p className="text-sm text-gray-500 mb-6">¿Confirmas que todos los datos son correctos?</p>
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setShowConfirmCreate(false)}
+                  className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50 transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={confirmSubmit}
+                  disabled={saving}
+                  className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                >
+                  {saving ? "Guardando..." : "Confirmar"}
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         )}

@@ -55,6 +55,8 @@ export default function Propietarios() {
 
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [showConfirmCreate, setShowConfirmCreate] = useState(false);
+  const [pendingSubmitData, setPendingSubmitData] = useState<any>(null);
 
   useEffect(() => {
     void loadData();
@@ -69,13 +71,14 @@ export default function Propietarios() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (confirmId) setConfirmId(null);
+        if (showConfirmCreate) setShowConfirmCreate(false);
+        else if (confirmId) setConfirmId(null);
         else if (modalOpen) closeModal();
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [modalOpen, confirmId]);
+  }, [modalOpen, confirmId, showConfirmCreate]);
 
   const loadData = async () => {
     setLoading(true);
@@ -158,25 +161,44 @@ export default function Propietarios() {
       return;
     }
 
+    const payload: any = {
+      nombre: form.nombre,
+      dni: form.dni || null,
+      telefono: form.telefono || null,
+      correo: form.correo || null,
+      activo: form.activo,
+    };
+
+    // Si es CREATE, mostrar confirmación
+    if (!editingId) {
+      setPendingSubmitData(payload);
+      setShowConfirmCreate(true);
+      return;
+    }
+
+    // Si es UPDATE, enviar directamente
     setSaving(true);
     try {
-      const payload: any = {
-        nombre: form.nombre,
-        dni: form.dni || null,
-        telefono: form.telefono || null,
-        correo: form.correo || null,
-        activo: form.activo,
-      };
-
-      if (editingId) {
-        await propietariosService.update(editingId, payload);
-        toast.success("Propietario actualizado");
-      } else {
-        await propietariosService.create(payload);
-        toast.success("Propietario registrado");
-      }
-
+      await propietariosService.update(editingId, payload);
+      toast.success("Propietario actualizado");
       closeModal();
+      await loadData();
+    } catch (e: any) {
+      toast.error(e?.message || "Error al guardar");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmSubmit = async () => {
+    if (!pendingSubmitData) return;
+    setSaving(true);
+    try {
+      await propietariosService.create(pendingSubmitData);
+      toast.success("Propietario registrado");
+      closeModal();
+      setShowConfirmCreate(false);
+      setPendingSubmitData(null);
       await loadData();
     } catch (e: any) {
       toast.error(e?.message || "Error al guardar");
@@ -437,6 +459,70 @@ export default function Propietarios() {
                   </button>
                 </div>
               </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showConfirmCreate && pendingSubmitData && (
+          <motion.div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowConfirmCreate(false);
+            }}
+          >
+            <motion.div
+              className="bg-white rounded-xl shadow-xl w-full max-w-md p-6"
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ duration: 0.18 }}
+            >
+              <h2 className="text-lg font-semibold text-gray-800 mb-4">Confirmar creación de propietario</h2>
+              <div className="bg-gray-50 rounded-lg p-4 mb-6 text-sm space-y-2 max-h-64 overflow-y-auto">
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Nombre:</span>
+                  <span className="font-medium text-gray-800">{pendingSubmitData.nombre}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">DNI:</span>
+                  <span className="font-medium text-gray-800">{pendingSubmitData.dni || "—"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Teléfono:</span>
+                  <span className="font-medium text-gray-800">{pendingSubmitData.telefono || "—"}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Correo:</span>
+                  <span className="font-medium text-gray-800 truncate">{pendingSubmitData.correo || "—"}</span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-gray-200">
+                  <span className="text-gray-600">Estado:</span>
+                  <span className={`font-medium ${pendingSubmitData.activo ? "text-green-600" : "text-red-600"}`}>
+                    {pendingSubmitData.activo ? "Activo" : "Inactivo"}
+                  </span>
+                </div>
+              </div>
+              <p className="text-sm text-gray-500 mb-6">¿Confirmas que todos los datos son correctos?</p>
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setShowConfirmCreate(false)}
+                  className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50 transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={confirmSubmit}
+                  disabled={saving}
+                  className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                >
+                  {saving ? "Guardando..." : "Confirmar"}
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         )}
