@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from "react";
 import { reportesService } from "../services/reportesService";
+import { getErrorMessage } from "../lib/errors";
 import {
   BarChart,
   Bar,
@@ -95,7 +96,7 @@ export default function Reportes() {
       })
       .catch((e) => {
         if (cancelled) return;
-        setError(e?.message || "Error al cargar reportes");
+        setError(getErrorMessage(e, "Error al cargar reportes"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { reportesService } from "../services/reportesService";
 import { getRole } from "../lib/auth";
+import { getErrorMessage } from "../lib/errors";
 import {
   BarChart,
   Bar,
@@ -71,7 +72,7 @@ export default function Dashboard() {
       })
       .catch((e) => {
         if (cancelled) return;
-        setError(e?.message || "Error al cargar el dashboard");
+        setError(getErrorMessage(e, "Error al cargar el dashboard"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

@@ -7,6 +7,7 @@ import { usuariosService } from "../services/usuariosService";
 import { inquilinosService } from "../services/inquilinosService";
 import { propietariosService } from "../services/propietariosService";
 import { getRole } from "../lib/auth";
+import { getErrorMessage } from "../lib/errors";
 
 interface Usuario {
   id: string | number;
@@ -121,8 +122,9 @@ export default function Usuarios() {
       const propDisp = await propietariosService.getDisponiblesConUsuarioId();
       setPropietarios(Array.isArray(propDisp) ? propDisp : []);
     } catch (e: any) {
-      setError(e?.message || "Error al cargar usuarios");
-      toast.error("Error al cargar datos");
+      const message = getErrorMessage(e, "Error al cargar usuarios");
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -286,7 +288,7 @@ export default function Usuarios() {
       closeModal();
       await loadData();
     } catch (e: any) {
-      toast.error(e?.message || "Error al guardar");
+      toast.error(getErrorMessage(e, "Error al guardar"));
     } finally {
       setSaving(false);
     }
@@ -303,7 +305,7 @@ export default function Usuarios() {
       setPendingSubmitData(null);
       await loadData();
     } catch (e: any) {
-      toast.error(e?.message || "Error al guardar");
+      toast.error(getErrorMessage(e, "Error al guardar"));
     } finally {
       setSaving(false);
     }
@@ -318,7 +320,7 @@ export default function Usuarios() {
       setConfirmId(null);
       await loadData();
     } catch (e: any) {
-      toast.error(e?.message || "Error al eliminar");
+      toast.error(getErrorMessage(e, "Error al eliminar"));
     } finally {
       setDeleting(false);
     }
@@ -403,7 +405,7 @@ export default function Usuarios() {
       closeChangePassword();
       await loadData();
     } catch (e: any) {
-      toast.error(e?.message || "Error al cambiar contraseña");
+      toast.error(getErrorMessage(e, "Error al cambiar contraseña"));
     } finally {
       setChangingPassword(false);
     }

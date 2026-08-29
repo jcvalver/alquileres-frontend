@@ -6,6 +6,7 @@ import { contratosService } from "../services/contratosService";
 import { departamentosService } from "../services/departamentosService";
 import { inquilinosService } from "../services/inquilinosService";
 import { canWrite } from "../lib/auth";
+import { getErrorMessage } from "../lib/errors";
 
 type Contrato = {
   id: string | number;
@@ -147,7 +148,8 @@ export default function Contratos() {
         setInquilinos([]);
       }
     } catch (e: any) {
-      setError(e?.message || "No se pudo cargar la información");
+      const message = getErrorMessage(e, "No se pudo cargar la información");
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -267,7 +269,7 @@ export default function Contratos() {
       closeModal();
       await loadData();
     } catch (e: any) {
-      toast.error(e?.message || "Error al guardar contrato");
+      toast.error(getErrorMessage(e, "Error al guardar contrato"));
     } finally {
       setSaving(false);
     }
@@ -284,7 +286,7 @@ export default function Contratos() {
       setPendingSubmitData(null);
       await loadData();
     } catch (e: any) {
-      toast.error(e?.message || "Error al guardar contrato");
+      toast.error(getErrorMessage(e, "Error al guardar contrato"));
     } finally {
       setSaving(false);
     }
@@ -299,7 +301,7 @@ export default function Contratos() {
       setConfirmId(null);
       await loadData();
     } catch (e: any) {
-      toast.error(e?.message || "Error al eliminar contrato");
+      toast.error(getErrorMessage(e, "Error al eliminar contrato"));
     } finally {
       setDeleting(false);
     }

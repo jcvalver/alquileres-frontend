@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { inquilinosService } from "../services/inquilinosService";
 import { propietariosService } from "../services/propietariosService";
 import { canWrite, getRole } from "../lib/auth";
+import { getErrorMessage } from "../lib/errors";
 
 interface Inquilino {
   id: string | number;
@@ -106,7 +107,8 @@ export default function Inquilinos() {
         setPropietarios([]);
       }
     } catch (e: any) {
-      setError(e?.message || "No se pudieron cargar los inquilinos");
+      const message = getErrorMessage(e, "No se pudieron cargar los inquilinos");
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -220,7 +222,7 @@ export default function Inquilinos() {
       closeModal();
       await loadData();
     } catch (e: any) {
-      toast.error(e?.message || "Error al guardar");
+      toast.error(getErrorMessage(e, "Error al guardar"));
     } finally {
       setSaving(false);
     }
@@ -237,7 +239,7 @@ export default function Inquilinos() {
       setPendingSubmitData(null);
       await loadData();
     } catch (e: any) {
-      toast.error(e?.message || "Error al guardar");
+      toast.error(getErrorMessage(e, "Error al guardar"));
     } finally {
       setSaving(false);
     }
@@ -252,7 +254,7 @@ export default function Inquilinos() {
       setConfirmId(null);
       await loadData();
     } catch (e: any) {
-      toast.error(e?.message || "Error al eliminar");
+      toast.error(getErrorMessage(e, "Error al eliminar"));
     } finally {
       setDeleting(false);
     }

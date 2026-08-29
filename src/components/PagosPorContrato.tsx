@@ -14,6 +14,7 @@ import { XCircle, Home, Wrench, Zap, Download, Eye, Copy, FileText } from "lucid
 import { API_BASE_URL } from "../config/env";
 import { canWrite } from "../lib/auth";
 import { apiFetch } from "../lib/api";
+import { getErrorMessage } from "../lib/errors";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { es } from "date-fns/locale";
@@ -145,7 +146,7 @@ export default function PagosPorContrato() {
   const downloadRecibo = async (p: Pago) => {
     const url = ensureAbsoluteUrl(p.recibo_url) ?? (p.recibo_pago ? `${API_URL}/${p.recibo_pago}` : null);
     if (!url) {
-      alert('No hay recibo disponible para descargar');
+      showToast('No hay recibo disponible para descargar', 'error');
       return;
     }
 
@@ -166,7 +167,7 @@ export default function PagosPorContrato() {
       URL.revokeObjectURL(blobUrl);
     } catch (err: any) {
       console.error('Error descargando recibo:', err);
-      alert('Error al descargar recibo: ' + (err.message || 'desconocido'));
+      showToast(getErrorMessage(err, 'Error al descargar recibo'), 'error');
     } finally {
       setDownloadingReciboIds((s) => s.filter((id) => id !== p.id));
     }
@@ -175,7 +176,7 @@ export default function PagosPorContrato() {
   const downloadComprobante = async (p: Pago) => {
     const url = ensureAbsoluteUrl(p.comprobante_url) ?? (p.comprobante_pago ? `${API_URL}/${p.comprobante_pago}` : null);
     if (!url) {
-      alert('No hay comprobante disponible para descargar');
+      showToast('No hay comprobante disponible para descargar', 'error');
       return;
     }
 
@@ -205,7 +206,7 @@ export default function PagosPorContrato() {
       URL.revokeObjectURL(blobUrl);
     } catch (err: any) {
       console.error('Error descargando comprobante:', err);
-      alert('Error al descargar comprobante: ' + (err.message || 'desconocido'));
+      showToast(getErrorMessage(err, 'Error al descargar comprobante'), 'error');
     } finally {
       setDownloadingIds((s) => s.filter((id) => id !== p.id));
     }
@@ -344,7 +345,7 @@ export default function PagosPorContrato() {
       setModalEditingPagoId(null);
     } catch (err: any) {
       console.error("Error en handleSaveModal:", err);
-      showToast(err?.message ? String(err.message) : "Error al guardar cambios", "error");
+      showToast(getErrorMessage(err, "Error al guardar cambios"), "error");
     }
   };
 
@@ -681,7 +682,7 @@ export default function PagosPorContrato() {
   showToast("Pago agregado correctamente", "success");
     } catch (error: any) {
       console.error("Error en handleAgregarPago:", error);
-      showToast(error?.message ? String(error.message) : "Error al agregar el pago", "error");
+      showToast(getErrorMessage(error, "Error al agregar el pago"), "error");
     }
   };
 

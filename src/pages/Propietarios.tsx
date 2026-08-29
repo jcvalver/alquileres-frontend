@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2, Building2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { propietariosService } from "../services/propietariosService";
 import { canWrite, getRole } from "../lib/auth";
+import { getErrorMessage } from "../lib/errors";
 
 interface Propietario {
   id: string | number;
@@ -87,7 +88,8 @@ export default function Propietarios() {
       const list = await propietariosService.getAll();
       setPropietarios(Array.isArray(list) ? list : []);
     } catch (e: any) {
-      setError(e?.message || "No se pudieron cargar los propietarios");
+      const message = getErrorMessage(e, "No se pudieron cargar los propietarios");
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -184,7 +186,7 @@ export default function Propietarios() {
       closeModal();
       await loadData();
     } catch (e: any) {
-      toast.error(e?.message || "Error al guardar");
+      toast.error(getErrorMessage(e, "Error al guardar"));
     } finally {
       setSaving(false);
     }
@@ -201,7 +203,7 @@ export default function Propietarios() {
       setPendingSubmitData(null);
       await loadData();
     } catch (e: any) {
-      toast.error(e?.message || "Error al guardar");
+      toast.error(getErrorMessage(e, "Error al guardar"));
     } finally {
       setSaving(false);
     }
@@ -216,7 +218,7 @@ export default function Propietarios() {
       setConfirmId(null);
       await loadData();
     } catch (e: any) {
-      toast.error(e?.message || "Error al eliminar");
+      toast.error(getErrorMessage(e, "Error al eliminar"));
     } finally {
       setDeleting(false);
     }
