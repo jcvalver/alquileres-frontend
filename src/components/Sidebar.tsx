@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { getRole } from "../lib/auth";
+import { APP_ROUTES, canAccessPath } from "../lib/routeAccess";
 import { useEffect, useRef } from "react";
 
 type SidebarProps = {
@@ -11,17 +12,9 @@ type SidebarProps = {
 export default function Sidebar({ mobile = false, open = false, onClose }: SidebarProps) {
   const rol = getRole();
 
-  const links = [
-    { to: "/", label: "Inicio" },
-    { to: "/dashboard", label: "Dashboard" },
-    ...(rol === "admin" ? [{ to: "/usuarios", label: "Usuarios" }] : []),
-    ...(rol === "admin" ? [{ to: "/propietarios", label: "Propietarios" }] : []),
-    ...(rol === "inquilino" ? [] : [{ to: "/inquilinos", label: "Inquilinos" }]),
-    { to: "/departamentos", label: "Departamentos" },
-    { to: "/contratos", label: "Contratos" },
-    { to: "/pagos", label: "Pagos" },
-    ...(rol !== "inquilino" ? [{ to: "/reportes", label: "Reportes" }] : []),
-  ];
+  const links = APP_ROUTES
+    .filter((route) => canAccessPath(route.to, rol))
+    .map(({ to, label }) => ({ to, label }));
 
   // Logout handler commented out - not currently used
   // const handleLogout = () => {

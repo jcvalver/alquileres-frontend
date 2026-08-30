@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Navigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Pencil, Plus, Trash2, UserRound } from "lucide-react";
 import toast from "react-hot-toast";
@@ -52,8 +51,7 @@ function formatPhonePE(phone?: string | null) {
 export default function Inquilinos() {
   const rol = getRole();
   const writeEnabled = canWrite();
-
-  if (rol === "inquilino") return <Navigate to="/" replace />;
+  
 
   const [inquilinos, setInquilinos] = useState<Inquilino[]>([]);
   const [propietarios, setPropietarios] = useState<PropietarioOption[]>([]);

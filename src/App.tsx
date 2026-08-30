@@ -11,6 +11,7 @@ import Pagos from "./pages/Pagos";
 import Reportes from "./pages/Reportes";
 import Login from "./pages/Login";
 import PrivateRoute from "./components/PrivateRoute";
+import RoleRoute from "./components/RoleRoute";
 import { Toaster } from "react-hot-toast";
 
 function App() {
@@ -24,17 +25,23 @@ function App() {
 
         {/* Rutas protegidas */}
         <Route element={<PrivateRoute />}>
-        <Route path="/" element={<Layout />}>
-          <Route index element={<Home />} />
-          <Route path="dashboard" element={<Dashboard />} />
-          <Route path="usuarios" element={<Usuarios />} />
-          <Route path="propietarios" element={<Propietarios />} />
-          <Route path="/inquilinos" element={<Inquilinos />} />
-          <Route path="departamentos" element={<Departamentos />} />
-          <Route path="/contratos" element={<Contratos />} />
-          <Route path="/pagos" element={<Pagos />} />
-          <Route path="/reportes" element={<Reportes />} />
-        </Route>
+          <Route path="/" element={<Layout />}>
+            <Route index element={<Home />} />
+            <Route path="dashboard" element={<Dashboard />} />
+            <Route path="departamentos" element={<Departamentos />} />
+            <Route path="contratos" element={<Contratos />} />
+            <Route path="pagos" element={<Pagos />} />
+
+            <Route element={<RoleRoute allowedRoles={["admin"]} />}>
+              <Route path="usuarios" element={<Usuarios />} />
+              <Route path="propietarios" element={<Propietarios />} />
+            </Route>
+
+            <Route element={<RoleRoute allowedRoles={["admin", "propietario"]} />}>
+              <Route path="inquilinos" element={<Inquilinos />} />
+              <Route path="reportes" element={<Reportes />} />
+            </Route>
+          </Route>
         </Route>
       </Routes>
     </BrowserRouter>

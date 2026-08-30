@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Navigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Pencil, Plus, Trash2, Building2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { propietariosService } from "../services/propietariosService";
-import { canWrite, getRole } from "../lib/auth";
+import { canWrite } from "../lib/auth";
 import { getErrorMessage } from "../lib/errors";
 
 interface Propietario {
@@ -37,11 +36,8 @@ function formatPhonePE(phone?: string | null) {
 }
 
 export default function Propietarios() {
-  const rol = getRole();
   const writeEnabled = canWrite();
-
-  // Solo ADMIN puede ver propietarios
-  if (rol !== "admin") return <Navigate to="/" replace />;
+  
 
   const [propietarios, setPropietarios] = useState<Propietario[]>([]);
   const [loading, setLoading] = useState(true);

@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Navigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Pencil, Plus, Trash2, UserRound, Eye, EyeOff, Key } from "lucide-react";
 import toast from "react-hot-toast";
 import { usuariosService } from "../services/usuariosService";
 import { inquilinosService } from "../services/inquilinosService";
 import { propietariosService } from "../services/propietariosService";
-import { getRole } from "../lib/auth";
+
 import { getErrorMessage } from "../lib/errors";
 
 interface Usuario {
@@ -43,9 +42,7 @@ const EMPTY_FORM = {
 type FormErrors = Partial<Record<keyof typeof EMPTY_FORM, string>>;
 
 export default function Usuarios() {
-  const rol = getRole();
-
-  if (rol !== "admin") return <Navigate to="/" replace />;
+  
 
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [inquilinosDisponibles, setInquilinosDisponibles] = useState<PropietarioOption[]>([]);
