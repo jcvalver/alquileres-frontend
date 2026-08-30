@@ -15,7 +15,7 @@ export const usuariosService = {
   },
 
   create: async (usuario: any) => {
-    const res = await apiFetch("/api/auth/register", {
+    const res = await apiFetch("/api/auth/admin/register", {
       method: "POST",
       body: JSON.stringify(usuario),
     });
