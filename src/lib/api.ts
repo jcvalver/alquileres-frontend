@@ -57,8 +57,13 @@ export async function apiFetch(input: string, init: RequestInit = {}) {
   // Auto-logout on 401
   if (res.status === 401) {
     try {
-      const { clearAuth } = await import("./auth");
-      clearAuth();
+      // Prefer runtime shim exposed by AuthProvider when available
+      if (typeof window !== "undefined" && (window as any).__auth?.clearAuth) {
+        (window as any).__auth.clearAuth();
+      } else {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+      }
     } catch {
       localStorage.removeItem("token");
       localStorage.removeItem("user");

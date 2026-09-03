@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { reportesService } from "../services/reportesService";
-import { getRole } from "../lib/auth";
+import { useAuth } from "../contexts/AuthProvider";
 import { getErrorMessage } from "../lib/errors";
 import {
   BarChart,
@@ -59,7 +59,7 @@ export default function Dashboard() {
   const [evolucion, setEvolucion] = useState<EvolucionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const rol = getRole();
+  const { role: rol } = useAuth();
 
   useEffect(() => {
     let cancelled = false;

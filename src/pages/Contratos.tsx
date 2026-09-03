@@ -5,7 +5,7 @@ import toast from "react-hot-toast";
 import { contratosService } from "../services/contratosService";
 import { departamentosService } from "../services/departamentosService";
 import { inquilinosService } from "../services/inquilinosService";
-import { canWrite } from "../lib/auth";
+import { useAuth } from "../contexts/AuthProvider";
 import { getErrorMessage } from "../lib/errors";
 
 type Contrato = {
@@ -82,7 +82,8 @@ function estadoBadgeClass(estado?: string | null) {
 }
 
 export default function Contratos() {
-  const writeEnabled = canWrite();
+  const { role } = useAuth();
+  const writeEnabled = role === "admin" || role === "propietario";
 
   const [contratos, setContratos] = useState<Contrato[]>([]);
   const [departamentos, setDepartamentos] = useState<DepartamentoOption[]>([]);

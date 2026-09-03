@@ -12,7 +12,7 @@ import {
 import { cn } from "../lib/utils"; // utilidad de shadcn para combinar clases
 import { XCircle, Home, Wrench, Zap, Download, Eye, Copy, FileText } from "lucide-react";
 import { API_BASE_URL } from "../config/env";
-import { canWrite } from "../lib/auth";
+import { useAuth } from "../contexts/AuthProvider";
 import { apiFetch } from "../lib/api";
 import { getErrorMessage } from "../lib/errors";
 import DatePicker from "react-datepicker";
@@ -87,7 +87,8 @@ export default function PagosPorContrato() {
 
   const API_URL = API_BASE_URL;
 
-  const writeEnabled = canWrite();
+  const { role } = useAuth();
+  const writeEnabled = role === "admin" || role === "propietario";
 
   // Limits for uploads
   const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB

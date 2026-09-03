@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { AuthProvider } from "./contexts/AuthProvider";
 import Layout from "./components/Layout";
 import Home from "./pages/Home";
 import Dashboard from "./pages/Dashboard";
@@ -16,8 +17,9 @@ import { Toaster } from "react-hot-toast";
 
 function App() {
   return (
-     <>
+    <>
       <Toaster position="top-right" />
+      <AuthProvider>
       <BrowserRouter>
       <Routes>
         {/* Ruta pública */}
@@ -45,6 +47,7 @@ function App() {
         </Route>
       </Routes>
     </BrowserRouter>
+    </AuthProvider>
     </>
 
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { clearAuth } from "../lib/auth";
+import { useAuth } from "../contexts/AuthProvider";
 
 type NavbarProps = {
   onOpenMenu?: () => void;
@@ -9,6 +9,8 @@ type NavbarProps = {
 export default function Navbar({ onOpenMenu }: NavbarProps) {
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const { clearAuth } = useAuth();
 
   const handleLogout = () => {
     if (loggingOut) return;

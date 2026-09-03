@@ -4,7 +4,7 @@ import { Pencil, Trash2, Plus, Home } from "lucide-react";
 import toast from "react-hot-toast";
 import { departamentosService } from "../services/departamentosService";
 import { propietariosService } from "../services/propietariosService";
-import { canWrite, getRole } from "../lib/auth";
+import { useAuth } from "../contexts/AuthProvider";
 import { getErrorMessage } from "../lib/errors";
 
 interface Departamento {
@@ -66,8 +66,8 @@ export default function Departamentos() {
   const [showConfirmCreate, setShowConfirmCreate] = useState(false);
   const [pendingSubmitData, setPendingSubmitData] = useState<any>(null);
 
-  const rol = getRole();
-  const writeEnabled = canWrite();
+  const { role: rol } = useAuth();
+  const writeEnabled = rol === "admin" || rol === "propietario";
 
   useEffect(() => {
     if (rol === "inquilino") {
@@ -228,7 +228,7 @@ export default function Departamentos() {
             Gestión de Departamentos registrados en el sistema
           </p>
         </div>
-        {writeEnabled && rol !== "inquilino" && (
+        {writeEnabled && (
           <button
             onClick={openCreate}
             className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-sm hover:shadow transition-all"

@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
-import { getRole } from "../lib/auth";
 import { APP_ROUTES, canAccessPath } from "../lib/routeAccess";
+import { useAuth } from "../contexts/AuthProvider";
 import { useEffect, useRef } from "react";
 
 type SidebarProps = {
@@ -10,7 +10,7 @@ type SidebarProps = {
 };
 
 export default function Sidebar({ mobile = false, open = false, onClose }: SidebarProps) {
-  const rol = getRole();
+  const { role: rol } = useAuth();
 
   const links = APP_ROUTES
     .filter((route) => canAccessPath(route.to, rol))
