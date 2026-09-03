@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Pencil, Plus, Trash2, Building2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { propietariosService } from "../services/propietariosService";
-import { canWrite } from "../lib/auth";
+import { useAuth } from "../contexts/AuthProvider";
 import { getErrorMessage } from "../lib/errors";
 
 interface Propietario {
@@ -36,7 +36,8 @@ function formatPhonePE(phone?: string | null) {
 }
 
 export default function Propietarios() {
-  const writeEnabled = canWrite();
+  const { role } = useAuth();
+  const writeEnabled = role === "admin";
   
 
   const [propietarios, setPropietarios] = useState<Propietario[]>([]);

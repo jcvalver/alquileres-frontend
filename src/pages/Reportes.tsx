@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from "react";
 import { reportesService } from "../services/reportesService";
+import { useAuth } from "../contexts/AuthProvider";
 import { getErrorMessage } from "../lib/errors";
 import {
   BarChart,
@@ -70,6 +71,7 @@ function estadoBadgeClass(nombre: string) {
 }
 
 export default function Reportes() {
+  const { role } = useAuth();
   const hoy = new Date();
   const [year, setYear] = useState(hoy.getFullYear());
   const [month, setMonth] = useState(hoy.getMonth() + 1);
@@ -133,6 +135,7 @@ export default function Reportes() {
       {/* ── Header + selector de período ── */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold text-gray-800">Reportes</h1>
+        <div className="text-sm text-gray-500">{role ? (role === "admin" ? "Administrador" : role === "propietario" ? "Propietario" : "Inquilino") : ""}</div>
         <div className="flex gap-3 items-center">
           <select
             value={month}

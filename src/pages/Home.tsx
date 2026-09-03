@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { getUser, getRole } from "../lib/auth";
+import { useAuth } from "../contexts/AuthProvider";
 
 type Section = {
   to: string;
@@ -83,8 +83,7 @@ const ROL_LABEL: Record<string, string> = {
 };
 
 export default function Home() {
-  const user = getUser();
-  const rol = getRole();
+  const { user, role: rol } = useAuth();
 
   const visibleSections = SECTIONS.filter(
     (s) => rol && s.roles.includes(rol as "admin" | "propietario" | "inquilino")

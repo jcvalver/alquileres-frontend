@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Footer from "../components/Footer";
-import { setUser } from "../lib/auth";
+import { useAuth } from "../contexts/AuthProvider";
 import { getErrorMessage } from "../lib/errors";
 
 export default function Login() {
@@ -9,6 +9,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const { setAuth } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,9 +29,8 @@ export default function Login() {
       }
 
       const data = await res.json();
-      localStorage.setItem("token", data.token);
-      // Persist user (role-aware UI)
-      setUser(data.user ?? null);
+      // Persist token + user via AuthProvider
+      setAuth(data.token, data.user ?? null);
       navigate("/");
     } catch (err) {
       setError(getErrorMessage(err, "Error de conexión con el servidor"));

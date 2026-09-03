@@ -4,7 +4,7 @@ import { Pencil, Plus, Trash2, UserRound } from "lucide-react";
 import toast from "react-hot-toast";
 import { inquilinosService } from "../services/inquilinosService";
 import { propietariosService } from "../services/propietariosService";
-import { canWrite, getRole } from "../lib/auth";
+import { useAuth } from "../contexts/AuthProvider";
 import { getErrorMessage } from "../lib/errors";
 
 interface Inquilino {
@@ -49,8 +49,8 @@ function formatPhonePE(phone?: string | null) {
 }
 
 export default function Inquilinos() {
-  const rol = getRole();
-  const writeEnabled = canWrite();
+  const { role: rol } = useAuth();
+  const writeEnabled = rol === "admin" || rol === "propietario";
   
 
   const [inquilinos, setInquilinos] = useState<Inquilino[]>([]);
