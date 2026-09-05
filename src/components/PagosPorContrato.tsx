@@ -9,7 +9,7 @@ import {
   SelectItem,
   SelectValue,
 } from "../components/ui/select";
-import { cn } from "../lib/utils"; // utilidad de shadcn para combinar clases
+import { cn, isSafeUrl } from "../lib/utils"; // utilidad de shadcn para combinar clases
 import { XCircle, Home, Wrench, Zap, Download, Eye, Copy, FileText } from "lucide-react";
 import { API_BASE_URL } from "../config/env";
 import { useAuth } from "../contexts/AuthProvider";
@@ -910,9 +910,13 @@ export default function PagosPorContrato() {
                                     <Button size="sm" onClick={() => copyToClipboard(src)} title="Copiar enlace">
                                       <Copy className="w-4 h-4" />
                                     </Button>
-                                    <a href={src} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
-                                      Abrir
-                                    </a>
+                                    {isSafeUrl(src) ? (
+                                      <a href={src} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
+                                        Abrir
+                                      </a>
+                                    ) : (
+                                      <span className="text-sm text-gray-400">Enlace inválido</span>
+                                    )}
                                   </div>
                                 </div>
                               </div>
@@ -931,9 +935,13 @@ export default function PagosPorContrato() {
                                   <Button size="sm" onClick={() => copyToClipboard(src)} title="Copiar enlace">
                                     <Copy className="w-4 h-4" />
                                   </Button>
-                                  <a href={src} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
-                                    Abrir
-                                  </a>
+                                  {isSafeUrl(src) ? (
+                                    <a href={src} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
+                                      Abrir
+                                    </a>
+                                  ) : (
+                                    <span className="text-sm text-gray-400">Enlace inválido</span>
+                                  )}
                                 </div>
                               </>
                             )}
@@ -960,9 +968,13 @@ export default function PagosPorContrato() {
                               <Button size="sm" onClick={() => copyToClipboard(src)} title="Copiar enlace">
                                 <Copy className="w-4 h-4" />
                               </Button>
-                              <a href={src} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
-                                Abrir
-                              </a>
+                                  {isSafeUrl(src) ? (
+                                    <a href={src} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
+                                      Abrir
+                                    </a>
+                                  ) : (
+                                    <span className="text-sm text-gray-400">Enlace inválido</span>
+                                  )}
                             </div>
                           </div>
                         );
@@ -1487,7 +1499,11 @@ export default function PagosPorContrato() {
                             <div className="flex items-center gap-2">
                               {modalForm.recibo_preview ? (
                                 <>
-                                  <a href={modalForm.recibo_preview} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">Abrir</a>
+                                  {isSafeUrl(modalForm.recibo_preview) ? (
+                                    <a href={modalForm.recibo_preview} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">Abrir</a>
+                                  ) : (
+                                    <span className="text-sm text-gray-400">Enlace inválido</span>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => {

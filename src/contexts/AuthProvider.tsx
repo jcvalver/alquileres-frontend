@@ -53,13 +53,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // expose a minimal global shim so legacy helpers can read current auth state
     try {
+      // expose minimal runtime helpers but do NOT expose tokens or secrets
       (window as any).__auth = {
         getUser: () => user,
         getRole: () => role,
         canWrite: () => role === "admin" || role === "propietario",
         setAuth,
         clearAuth,
-        token,
+        // token intentionally omitted to avoid exposing sensitive data to potential XSS
       };
     } catch {
       // ignore in non-browser envs
