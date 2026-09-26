@@ -7,6 +7,7 @@ import { inquilinosService } from "../services/inquilinosService";
 import { propietariosService } from "../services/propietariosService";
 
 import { getErrorMessage } from "../lib/errors";
+import { UsuarioCreateSchema, UsuarioUpdateSchema } from "../lib/validation-schemas";
 
 interface Usuario {
   id: string | number;
@@ -42,8 +43,6 @@ const EMPTY_FORM = {
 type FormErrors = Partial<Record<keyof typeof EMPTY_FORM, string>>;
 
 export default function Usuarios() {
-  
-
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [inquilinosDisponibles, setInquilinosDisponibles] = useState<PropietarioOption[]>([]);
   const [propietarios, setPropietarios] = useState<PropietarioOption[]>([]);
@@ -175,66 +174,60 @@ export default function Usuarios() {
   const validateForm = () => {
     const nextErrors: FormErrors = {};
 
-    if (!form.nombre.trim()) nextErrors.nombre = "El nombre es obligatorio";
-    else if (form.nombre.trim().length > 50) nextErrors.nombre = "Máximo 50 caracteres";
-    else if (!editingId && usuarios.some(u => u.nombre.toLowerCase() === form.nombre.trim().toLowerCase())) {
-      nextErrors.nombre = "Este nombre de usuario ya está registrado";
-    }
+    const dataForZod: any = {
+      nombre: form.nombre,
+      email: form.email,
+      password: form.password,
+      confirm_password: form.confirm_password,
+      rol: form.rol,
+      activo: form.activo,
+      inquilino_id: form.inquilino_id || undefined,
+      propietario_id: form.propietario_id || undefined,
+    };
 
-    if (!form.email.trim()) nextErrors.email = "El email es obligatorio";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) nextErrors.email = "Email inválido";
-    else if (!editingId && usuarios.some(u => u.email.toLowerCase() === form.email.trim().toLowerCase())) {
-      nextErrors.email = "Este email ya está registrado";
-    } else if (editingId && usuarios.some(u => String(u.id) !== editingId && u.email.toLowerCase() === form.email.trim().toLowerCase())) {
-      nextErrors.email = "Este email ya está registrado";
-    }
-
-    if (!editingId && !form.password) {
-      nextErrors.password = "La contraseña es obligatoria";
-    } else if (form.password) {
-      if (form.password.length < 6) {
-        nextErrors.password = "Mínimo 6 caracteres";
-      } else if (form.password.length > 30) {
-        nextErrors.password = "Máximo 30 caracteres";
-      } else if (!/[A-Z]/.test(form.password)) {
-        nextErrors.password = "Debe contener al menos una mayúscula";
-      } else if (!/[a-z]/.test(form.password)) {
-        nextErrors.password = "Debe contener al menos una minúscula";
-      } else if (!/\d/.test(form.password)) {
-        nextErrors.password = "Debe contener al menos un número";
-      } else if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(form.password)) {
-        nextErrors.password = "Debe contener al menos un carácter especial (!@#$%^&* etc)";
+    const schema = editingId ? UsuarioUpdateSchema : UsuarioCreateSchema;
+    const zres = schema.safeParse(dataForZod as any);
+    if (!zres.success) {
+      const fe = zres.error.formErrors.fieldErrors as Record<string, string[] | undefined>;
+      for (const k in fe) {
+        const v = fe[k];
+        if (v && v.length) nextErrors[k as keyof FormErrors] = v.join(", ");
       }
     }
 
-    if (!editingId && !form.confirm_password) {
-      nextErrors.confirm_password = "Debe confirmar la contraseña";
-    } else if (!editingId && form.confirm_password !== form.password) {
-      nextErrors.confirm_password = "Las contraseñas no coinciden";
+    // Additional checks that require current state (uniqueness)
+    if (!nextErrors.nombre) {
+      const nombreTrim = form.nombre.trim();
+      if (nombreTrim.length === 0) nextErrors.nombre = "El nombre es obligatorio";
+      else if (!editingId && usuarios.some(u => u.nombre.toLowerCase() === nombreTrim.toLowerCase())) {
+        nextErrors.nombre = "Este nombre de usuario ya está registrado";
+      }
     }
 
-    // En CREATE, requiere vinculo. En EDIT, solo si acaba de cambiar el rol
+    if (!nextErrors.email) {
+      const emailTrim = form.email.trim();
+      if (emailTrim.length === 0) nextErrors.email = "El email es obligatorio";
+      else if (!editingId && usuarios.some(u => u.email.toLowerCase() === emailTrim.toLowerCase())) {
+        nextErrors.email = "Este email ya está registrado";
+      } else if (editingId && usuarios.some(u => String(u.id) !== editingId && u.email.toLowerCase() === emailTrim.toLowerCase())) {
+        nextErrors.email = "Este email ya está registrado";
+      }
+    }
+
+    // Role-specific linkage requirement (same UX rules as before)
     if (form.rol === "inquilino" && !form.inquilino_id) {
-      if (!editingId) {
-        nextErrors.inquilino_id = "Debes seleccionar un inquilino";
-      } else {
-        // En EDIT, verificar si el rol cambió
+      if (!editingId) nextErrors.inquilino_id = "Debes seleccionar un inquilino";
+      else {
         const usuarioActual = usuarios.find(u => String(u.id) === editingId);
-        if (usuarioActual?.rol?.toLowerCase() !== "inquilino") {
-          nextErrors.inquilino_id = "Debes seleccionar un inquilino para este rol";
-        }
+        if (usuarioActual?.rol?.toLowerCase() !== "inquilino") nextErrors.inquilino_id = "Debes seleccionar un inquilino para este rol";
       }
     }
 
     if (form.rol === "propietario" && !form.propietario_id) {
-      if (!editingId) {
-        nextErrors.propietario_id = "Debes seleccionar un propietario";
-      } else {
-        // En EDIT, verificar si el rol cambió
+      if (!editingId) nextErrors.propietario_id = "Debes seleccionar un propietario";
+      else {
         const usuarioActual = usuarios.find(u => String(u.id) === editingId);
-        if (usuarioActual?.rol?.toLowerCase() !== "propietario") {
-          nextErrors.propietario_id = "Debes seleccionar un propietario para este rol";
-        }
+        if (usuarioActual?.rol?.toLowerCase() !== "propietario") nextErrors.propietario_id = "Debes seleccionar un propietario para este rol";
       }
     }
 
@@ -606,8 +599,7 @@ export default function Usuarios() {
                     disabled={!!editingId}
                     className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
                       editingId ? "bg-gray-100 text-gray-500 cursor-not-allowed" : ""
-                    }`}
-                  >
+                    }`}>
                     <option value="admin">Admin</option>
                     <option value="propietario">Propietario</option>
                     <option value="inquilino">Inquilino</option>
@@ -646,8 +638,7 @@ export default function Usuarios() {
                           disabled={!!editingId}
                           className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
                             editingId ? "bg-gray-100 text-gray-500 cursor-not-allowed" : ""
-                          }`}
-                        >
+                          }`}>
                           <option value="">Selecciona un inquilino...</option>
                           {inquilinosDisponibles.map((i) => (
                             // En CREATE: mostrar solo sin usuario_id. En EDIT: mostrar todos
@@ -696,8 +687,7 @@ export default function Usuarios() {
                           disabled={!!editingId}
                           className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
                             editingId ? "bg-gray-100 text-gray-500 cursor-not-allowed" : ""
-                          }`}
-                        >
+                          }`}>
                           <option value="">Selecciona un propietario...</option>
                           {propietarios.map((p) => (
                             // En CREATE: mostrar solo sin usuario_id. En EDIT: mostrar todos
@@ -1022,11 +1012,11 @@ export default function Usuarios() {
                   </button>
                   <button
                     type="submit"
-                    disabled={changingPassword}
-                    className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
-                  >
-                    {changingPassword ? "Cambiando..." : "Cambiar Contraseña"}
-                  </button>
+                      disabled={changingPassword}
+                      className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                    >
+                      {changingPassword ? "Cambiando..." : "Cambiar Contraseña"}
+                    </button>
                 </div>
               </form>
             </motion.div>
