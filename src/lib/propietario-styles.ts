@@ -1,20 +1,12 @@
 /**
  * Estilos y utilidades para el módulo Propietarios
  * Centraliza lógica de estilos, formatos y badges
+ * Reutiliza funciones compartidas de common-styles.ts
  */
 
-/**
- * Formatea número telefónico peruano
- * Ejemplo: "987654321" -> "+51 987 654 321"
- */
-export function formatPhonePE(phone?: string | null): string {
-  if (!phone) return "—";
-  const digits = String(phone).replace(/\D/g, "");
-  if (!digits) return "—";
-  const local = digits.startsWith("51") ? digits.slice(2) : digits;
-  const groups = local.match(/.{1,3}/g) || [local];
-  return `+51 ${groups.join(" ")}`.trim();
-}
+// Importar y re-exportar funciones compartidas
+import { getActionButtonColor, getActionButtonHoverClass, formatPhonePE } from "./common-styles";
+export { getActionButtonColor, getActionButtonHoverClass, formatPhonePE };
 
 /**
  * Retorna las clases Tailwind para el badge de estado activo/inactivo

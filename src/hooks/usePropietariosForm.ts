@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useCallback } from "react";
 import toast from "react-hot-toast";
 import { propietariosService } from "../services/propietariosService";
 import { getErrorMessage } from "../lib/errors";
@@ -49,14 +49,14 @@ export function usePropietariosForm() {
   // MODAL CONTROL
   // =========================================================================
 
-  const openCreate = () => {
+  const openCreate = useCallback(() => {
     setForm({ ...EMPTY_FORM });
     setErrors({});
     setEditingId(null);
     setModalOpen(true);
-  };
+  }, []);
 
-  const openEdit = (propietario: Propietario) => {
+  const openEdit = useCallback((propietario: Propietario) => {
     setForm({
       nombre: propietario.nombre || "",
       dni: propietario.dni || "",
@@ -67,45 +67,46 @@ export function usePropietariosForm() {
     setErrors({});
     setEditingId(String(propietario.id));
     setModalOpen(true);
-  };
+  }, []);
 
-  const closeModal = () => {
+  const closeModal = useCallback(() => {
     setModalOpen(false);
     setEditingId(null);
     setForm({ ...EMPTY_FORM });
     setErrors({});
-  };
+  }, []);
 
   // =========================================================================
   // FORM HANDLING
   // =========================================================================
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
-  ) => {
-    const { name, value, type } = e.target as any;
-    
-    // Normalizar valores según el tipo de campo
-    const normalizedValue = 
-      name === "dni" || name === "telefono" 
-        ? value.replace(/\D/g, "")
-        : type === "checkbox"
-          ? (e.target as HTMLInputElement).checked
-          : value;
-    
-    setForm({ ...form, [name]: normalizedValue });
-    
-    // Limpiar error del campo cuando el usuario empieza a escribir
-    if (errors[name as keyof FormErrors]) {
-      setErrors((prev) => ({ ...prev, [name]: undefined }));
-    }
-  };
+  const handleChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+      const { name, value, type } = e.target as any;
+      
+      // Normalizar valores según el tipo de campo
+      const normalizedValue = 
+        name === "dni" || name === "telefono" 
+          ? value.replace(/\D/g, "")
+          : type === "checkbox"
+            ? (e.target as HTMLInputElement).checked
+            : value;
+      
+      setForm((prev) => ({ ...prev, [name]: normalizedValue }));
+      
+      // Limpiar error del campo cuando el usuario empieza a escribir
+      if (errors[name as keyof FormErrors]) {
+        setErrors((prev) => ({ ...prev, [name]: undefined }));
+      }
+    },
+    [errors]
+  );
 
   // =========================================================================
   // VALIDATION
   // =========================================================================
 
-  const validateForm = (): boolean => {
+  const validateForm = useCallback((): boolean => {
     const nextErrors: FormErrors = {};
     const emailValue = String(form.correo || "").trim();
 
@@ -133,13 +134,14 @@ export function usePropietariosForm() {
 
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
-  };
+  }, [form]);
 
   // =========================================================================
   // FORM SUBMISSION
   // =========================================================================
 
-  const handleSubmit = async (e: React.FormEvent): Promise<Propietario | null> => {
+  const handleSubmit = useCallback(
+    async (e: React.FormEvent): Promise<Propietario | null> => {
     e.preventDefault();
     if (saving) return null;
 
@@ -176,26 +178,31 @@ export function usePropietariosForm() {
     } finally {
       setSaving(false);
     }
-  };
+    },
+    [saving, form, editingId, validateForm, closeModal]
+  );
 
-  const confirmSubmit = async (): Promise<Propietario | null> => {
-    if (!pendingSubmitData) return null;
+  const confirmSubmit = useCallback(
+    async (): Promise<Propietario | null> => {
+      if (!pendingSubmitData) return null;
 
-    setSaving(true);
-    try {
-      const created = await propietariosService.create(pendingSubmitData);
-      toast.success("Propietario registrado");
-      closeModal();
-      setShowConfirmCreate(false);
-      setPendingSubmitData(null);
-      return created;
-    } catch (e: any) {
-      toast.error(getErrorMessage(e, "Error al guardar"));
-      return null;
-    } finally {
-      setSaving(false);
-    }
-  };
+      setSaving(true);
+      try {
+        const created = await propietariosService.create(pendingSubmitData);
+        toast.success("Propietario registrado");
+        closeModal();
+        setShowConfirmCreate(false);
+        setPendingSubmitData(null);
+        return created;
+      } catch (e: any) {
+        toast.error(getErrorMessage(e, "Error al guardar"));
+        return null;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [pendingSubmitData, closeModal]
+  );
 
   // =========================================================================
   // EXPORTS

@@ -1,7 +1,12 @@
 /**
  * Departamento Styling Utilities
  * Centraliza toda la lógica de estilos para evitar duplicación
+ * Reutiliza funciones compartidas de common-styles.ts
  */
+
+// Importar y re-exportar funciones compartidas
+import { getActionButtonColor, getActionButtonHoverClass } from "./common-styles";
+export { getActionButtonColor, getActionButtonHoverClass };
 
 export function getEstadoBadgeClass(estado?: string | null): string {
   switch (estado) {
@@ -43,14 +48,6 @@ export function getContratoLabel(tieneContrato?: boolean): string {
 
 export function getBadgeClasses(estado?: string | null): string {
   return `px-2 py-0.5 rounded-full text-xs font-semibold inline-block ${getEstadoBadgeClass(estado)}`;
-}
-
-export function getActionButtonColor(action: "edit" | "delete"): string {
-  return action === "edit" ? "text-indigo-600" : "text-red-500";
-}
-
-export function getActionButtonHoverClass(action: "edit" | "delete"): string {
-  return action === "edit" ? "hover:bg-indigo-50" : "hover:bg-red-50";
 }
 
 export function formatMoney(n: number | string | undefined): string {

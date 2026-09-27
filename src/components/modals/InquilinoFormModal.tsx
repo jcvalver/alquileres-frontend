@@ -6,7 +6,7 @@ interface PropietarioOption {
   correo?: string | null;
 }
 
-interface InquilinoFormModalProps {
+interface Props {
   isOpen: boolean;
   isEditing: boolean;
   form: {
@@ -41,7 +41,7 @@ export function InquilinoFormModal({
   onClose,
   onChange,
   onSubmit,
-}: InquilinoFormModalProps) {
+}: Props) {
   if (!isOpen) return null;
 
   // Focus management
