@@ -1,11 +1,24 @@
-import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { Pencil, Plus, Trash2, Building2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
 import toast from "react-hot-toast";
+
+// Services
 import { propietariosService } from "../services/propietariosService";
+
+// Hooks
+import { usePropietariosForm } from "../hooks/usePropietariosForm";
 import { useAuth } from "../contexts/AuthProvider";
+
+// Components
+import { PropietarioFormModal } from "../components/modals/PropietarioFormModal";
+import { ConfirmCreatePropietarioModal } from "../components/modals/ConfirmCreatePropietarioModal";
+import { DeleteConfirmPropietarioModal } from "../components/modals/DeleteConfirmPropietarioModal";
+import { PropietariosTable } from "../components/PropietariosTable";
+
+// Utilities
 import { getErrorMessage } from "../lib/errors";
 
+// Interfaces
 interface Propietario {
   id: string | number;
   nombre: string;
@@ -16,68 +29,87 @@ interface Propietario {
   usuario_id?: string | number | null;
 }
 
-const EMPTY_FORM = {
-  nombre: "",
-  dni: "",
-  telefono: "",
-  correo: "",
-  activo: true,
-};
 
-type FormErrors = Partial<Record<keyof typeof EMPTY_FORM, string>>;
-
-function formatPhonePE(phone?: string | null) {
-  if (!phone) return "—";
-  const digits = String(phone).replace(/\D/g, "");
-  if (!digits) return "—";
-  const local = digits.startsWith("51") ? digits.slice(2) : digits;
-  const groups = local.match(/.{1,3}/g) || [local];
-  return `+51 ${groups.join(" ")}`.trim();
-}
+// ============================================================================
+// COMPONENT
+// ============================================================================
 
 export default function Propietarios() {
   const { role } = useAuth();
   const writeEnabled = role === "admin";
-  
 
+  // ===========================================================================
+  // GLOBAL STATE
+  // ===========================================================================
   const [propietarios, setPropietarios] = useState<Propietario[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState({ ...EMPTY_FORM });
-  const [errors, setErrors] = useState<FormErrors>({});
-  const [saving, setSaving] = useState(false);
-  const firstInputRef = useRef<HTMLInputElement>(null);
-
+  // Estado de confirmación de eliminación
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [showConfirmCreate, setShowConfirmCreate] = useState(false);
-  const [pendingSubmitData, setPendingSubmitData] = useState<any>(null);
 
+  // ===========================================================================
+  // HOOKS
+  // ===========================================================================
+  const form = usePropietariosForm();
+
+  // ===========================================================================
+  // EFFECTS
+  // ===========================================================================
+
+  /**
+   * Carga inicial de datos
+   */
   useEffect(() => {
     void loadData();
   }, []);
 
+  /**
+   * Controlar scroll del body cuando hay modales abiertos
+   */
   useEffect(() => {
-    if (modalOpen) {
-      setTimeout(() => firstInputRef.current?.focus(), 50);
-    }
-  }, [modalOpen]);
+    const anyModalOpen = form.modalOpen || !!confirmId || form.showConfirmCreate;
 
+    if (anyModalOpen) {
+      const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+      document.body.style.overflow = "hidden";
+      if (scrollbarWidth > 0) {
+        document.body.style.paddingRight = `${scrollbarWidth}px`;
+      }
+    } else {
+      document.body.style.overflow = "auto";
+      document.body.style.paddingRight = "0px";
+    }
+
+    return () => {
+      document.body.style.overflow = "auto";
+      document.body.style.paddingRight = "0px";
+    };
+  }, [form.modalOpen, confirmId, form.showConfirmCreate]);
+
+  /**
+   * Manejar tecla ESC para cerrar modales
+   */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (showConfirmCreate) setShowConfirmCreate(false);
-        else if (confirmId) setConfirmId(null);
-        else if (modalOpen) closeModal();
+        if (confirmId) setConfirmId(null);
+        else if (form.showConfirmCreate) form.setShowConfirmCreate(false);
+        else if (form.modalOpen) form.closeModal();
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [modalOpen, confirmId, showConfirmCreate]);
+  }, [form.modalOpen, confirmId, form.showConfirmCreate, form.setShowConfirmCreate, form.closeModal]);
 
+  // ===========================================================================
+  // DATA LOADERS
+  // ===========================================================================
+
+  /**
+   * Carga todos los propietarios
+   */
   const loadData = async () => {
     setLoading(true);
     setError("");
@@ -87,133 +119,42 @@ export default function Propietarios() {
     } catch (e: any) {
       const message = getErrorMessage(e, "No se pudieron cargar los propietarios");
       setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
   };
 
-  const openCreate = () => {
-    setForm({ ...EMPTY_FORM });
-    setErrors({});
-    setEditingId(null);
-    setModalOpen(true);
+  // ===========================================================================
+  // HANDLERS - TABLA
+  // ===========================================================================
+
+  /**
+   * Abre modal para editar propietario
+   */
+  const handleEdit = (propietario: Propietario) => {
+    form.openEdit(propietario);
   };
 
-  const openEdit = (prop: Propietario) => {
-    setForm({
-      nombre: prop.nombre || "",
-      dni: prop.dni || "",
-      telefono: prop.telefono || "",
-      correo: prop.correo || "",
-      activo: prop.activo !== undefined ? prop.activo : true,
-    });
-    setErrors({});
-    setEditingId(String(prop.id));
-    setModalOpen(true);
+  /**
+   * Abre diálogo de confirmación para eliminar
+   */
+  const handleDeleteClick = (propId: string) => {
+    setConfirmId(propId);
   };
 
-  const closeModal = () => {
-    setModalOpen(false);
-    setEditingId(null);
-    setForm({ ...EMPTY_FORM });
-    setErrors({});
-  };
-
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
-  ) => {
-    const { name, value, type } = e.target as any;
-    const normalizedValue = 
-      name === "dni" || name === "telefono" 
-        ? value.replace(/\D/g, "") 
-        : type === "checkbox"
-          ? (e.target as HTMLInputElement).checked
-          : value;
-    setForm({ ...form, [name]: normalizedValue });
-    if (errors[name as keyof FormErrors]) {
-      setErrors((prev) => ({ ...prev, [name]: undefined }));
-    }
-  };
-
-  const validateForm = () => {
-    const nextErrors: FormErrors = {};
-    const emailValue = String(form.correo || "").trim();
-
-    if (!form.nombre.trim()) nextErrors.nombre = "El nombre es obligatorio";
-    else if (form.nombre.trim().length > 150) nextErrors.nombre = "Máximo 150 caracteres";
-
-    if (form.dni && !/^[0-9]{8}$/.test(form.dni)) nextErrors.dni = "El DNI debe tener exactamente 8 dígitos";
-
-    if (form.telefono && !/^[0-9]{9}$/.test(form.telefono)) nextErrors.telefono = "El teléfono debe tener exactamente 9 dígitos";
-
-    if (emailValue && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)) nextErrors.correo = "El correo no tiene un formato válido";
-
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!writeEnabled || saving) return;
-    if (!validateForm()) {
-      toast.error("Revisa los campos marcados");
-      return;
-    }
-
-    const payload: any = {
-      nombre: form.nombre,
-      dni: form.dni || null,
-      telefono: form.telefono || null,
-      correo: form.correo || null,
-      activo: form.activo,
-    };
-
-    // Si es CREATE, mostrar confirmación
-    if (!editingId) {
-      setPendingSubmitData(payload);
-      setShowConfirmCreate(true);
-      return;
-    }
-
-    // Si es UPDATE, enviar directamente
-    setSaving(true);
-    try {
-      await propietariosService.update(editingId, payload);
-      toast.success("Propietario actualizado");
-      closeModal();
-      await loadData();
-    } catch (e: any) {
-      toast.error(getErrorMessage(e, "Error al guardar"));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const confirmSubmit = async () => {
-    if (!pendingSubmitData) return;
-    setSaving(true);
-    try {
-      await propietariosService.create(pendingSubmitData);
-      toast.success("Propietario registrado");
-      closeModal();
-      setShowConfirmCreate(false);
-      setPendingSubmitData(null);
-      await loadData();
-    } catch (e: any) {
-      toast.error(getErrorMessage(e, "Error al guardar"));
-    } finally {
-      setSaving(false);
-    }
-  };
-
+  /**
+   * Confirma y elimina el propietario
+   */
   const handleDelete = async () => {
     if (!confirmId || !writeEnabled || deleting) return;
     setDeleting(true);
     try {
       await propietariosService.remove(confirmId);
+      // Actualizar lista localmente (optimistic update)
+      setPropietarios((prev) => prev.filter((p) => p.id !== confirmId));
       toast.success("Propietario eliminado");
       setConfirmId(null);
-      await loadData();
     } catch (e: any) {
       toast.error(getErrorMessage(e, "Error al eliminar"));
     } finally {
@@ -221,8 +162,52 @@ export default function Propietarios() {
     }
   };
 
+  // ===========================================================================
+  // HANDLERS - FORMULARIO
+  // ===========================================================================
+
+  /**
+   * Maneja submit del formulario de propietario
+   */
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!writeEnabled || form.saving) return;
+
+    const result = await form.handleSubmit(e);
+
+    // Si es UPDATE, actualizar lista localmente
+    if (form.editingId) {
+      if (result) {
+        setPropietarios((prev) =>
+          prev.map((p) =>
+            p.id === form.editingId
+              ? { ...p, ...result }
+              : p
+          )
+        );
+      }
+    }
+  };
+
+  /**
+   * Confirma creación de propietario
+   */
+  const handleConfirmCreate = async () => {
+    if (!form.pendingSubmitData) return;
+    const nuevoPropio = await form.confirmSubmit();
+    // Agregar nuevo propietario a la lista (optimistic update)
+    if (nuevoPropio) {
+      setPropietarios((prev) => [...prev, nuevoPropio]);
+    }
+  };
+
+  // ===========================================================================
+  // RENDER
+  // ===========================================================================
+
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-6xl">
+      {/* Header */}
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Propietarios</h1>
@@ -232,7 +217,7 @@ export default function Propietarios() {
         </div>
         {writeEnabled && (
           <button
-            onClick={openCreate}
+            onClick={form.openCreate}
             className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-sm hover:shadow transition-all"
           >
             <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/20">
@@ -243,332 +228,49 @@ export default function Propietarios() {
         )}
       </div>
 
+      {/* Error Alert */}
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 ring-1 ring-gray-100">
-        {loading ? (
-          <p className="text-sm text-gray-400 p-6">Cargando propietarios...</p>
-        ) : propietarios.length === 0 ? (
-          <p className="text-sm text-gray-400 p-6">No hay propietarios registrados.</p>
-        ) : (
-          <>
-            {/* Mobile: cards */}
-            <div className="sm:hidden p-4 space-y-3">
-              {propietarios.map((prop) => (
-                <div key={prop.id} className="bg-white border rounded-lg p-3 shadow-sm">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1">
-                      <div className="text-sm font-semibold text-slate-800 truncate">{prop.nombre}</div>
-                      <div className="text-xs text-slate-600 mt-1">{prop.dni ? `DNI: ${prop.dni}` : "—"}</div>
-                      <div className="text-xs text-slate-600 mt-1">{formatPhonePE(prop.telefono)}</div>
-                    </div>
-                    <div className="text-right">
-                      <div className={`text-xs font-semibold px-2 py-1 rounded ${prop.activo ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"}`}>
-                        {prop.activo ? "Activo" : "Inactivo"}
-                      </div>
-                      <div className="text-sm text-slate-700 mt-1">{prop.correo || "—"}</div>
-                    </div>
-                  </div>
+      {/* Tabla de propietarios */}
+      <PropietariosTable
+        propietarios={propietarios}
+        loading={loading}
+        writeEnabled={writeEnabled}
+        onEdit={handleEdit}
+        onDelete={handleDeleteClick}
+      />
 
-                  {writeEnabled && (
-                    <div className="mt-3 flex items-center justify-end gap-2">
-                      <button onClick={() => openEdit(prop)} className="px-3 py-1 rounded bg-indigo-50 text-indigo-700 text-sm">Editar</button>
-                      <button onClick={() => setConfirmId(String(prop.id))} className="px-3 py-1 rounded bg-red-50 text-red-600 text-sm">Eliminar</button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
+      {/* Modales */}
+      <PropietarioFormModal
+        isOpen={form.modalOpen}
+        isEditing={!!form.editingId}
+        form={form.form}
+        errors={form.errors}
+        saving={form.saving}
+        firstInputRef={form.firstInputRef}
+        onClose={form.closeModal}
+        onChange={form.handleChange}
+        onSubmit={handleFormSubmit}
+      />
 
-            {/* Desktop/tablet */}
-            <div className="hidden sm:block overflow-x-auto">
-              <table className="w-full text-sm min-w-[900px]">
-                <thead className="bg-slate-100 text-slate-600 uppercase text-xs border-b border-slate-200">
-                  <tr>
-                    <th className="px-4 py-3 text-center w-10">#</th>
-                    <th className="px-4 py-3 text-left">Nombre</th>
-                    <th className="px-4 py-3 text-left">DNI</th>
-                    <th className="px-4 py-3 text-left">Teléfono</th>
-                    <th className="px-4 py-3 text-left">Correo</th>
-                    <th className="px-4 py-3 text-center">Estado</th>
-                    {writeEnabled && <th className="px-4 py-3 text-center">Acciones</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {propietarios.map((prop, idx) => (
-                    <tr key={prop.id} className="odd:bg-white even:bg-slate-50/60 hover:bg-indigo-50/60 transition-colors">
-                      <td className="px-4 py-3 text-center text-slate-400">{idx + 1}</td>
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-800 flex items-center gap-2">
-                          <Building2 size={15} className="text-slate-400" />
-                          {prop.nombre}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">{prop.dni || "—"}</td>
-                      <td className="px-4 py-3 text-slate-700">{formatPhonePE(prop.telefono)}</td>
-                      <td className="px-4 py-3 text-slate-700">{prop.correo || "—"}</td>
-                      <td className="px-4 py-3 text-center">
-                        <span className={`text-xs font-semibold px-2 py-1 rounded ${prop.activo ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"}`}>
-                          {prop.activo ? "Activo" : "Inactivo"}
-                        </span>
-                      </td>
-                      {writeEnabled && (
-                        <td className="px-4 py-3 text-center">
-                          <div className="flex justify-center gap-1">
-                            <button
-                              onClick={() => openEdit(prop)}
-                              title="Editar propietario"
-                              className="p-1.5 rounded-md text-indigo-600 hover:bg-indigo-50 transition-colors"
-                            >
-                              <Pencil size={15} />
-                            </button>
-                            <button
-                              onClick={() => setConfirmId(String(prop.id))}
-                              title="Eliminar propietario"
-                              className="p-1.5 rounded-md text-red-500 hover:bg-red-50 transition-colors"
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
+      <ConfirmCreatePropietarioModal
+        isOpen={form.showConfirmCreate}
+        pendingData={form.pendingSubmitData}
+        saving={form.saving}
+        onConfirm={handleConfirmCreate}
+        onCancel={() => form.setShowConfirmCreate(false)}
+      />
 
-      <AnimatePresence>
-        {modalOpen && (
-          <motion.div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) closeModal();
-            }}
-          >
-            <div className="absolute inset-0 bg-black/40" />
-            <motion.div
-              className="relative bg-white rounded-lg shadow-lg w-full max-w-lg p-6 z-10 max-h-[90vh] overflow-y-auto"
-              initial={{ opacity: 0, scale: 0.95, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              transition={{ duration: 0.18 }}
-            >
-              <h2 className="text-lg font-semibold text-gray-800 mb-4">
-                {editingId ? "Editar propietario" : "Nuevo propietario"}
-              </h2>
-
-              <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4">
-                <div>
-                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Nombre</label>
-                  <input
-                    ref={firstInputRef}
-                    name="nombre"
-                    type="text"
-                    value={form.nombre}
-                    onChange={handleChange}
-                    maxLength={150}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                    required
-                  />
-                  <p className="mt-1 text-[11px] text-gray-400">{form.nombre.length}/150</p>
-                  {errors.nombre && <p className="mt-1 text-xs text-red-600">{errors.nombre}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">DNI</label>
-                  <input
-                    name="dni"
-                    type="text"
-                    value={form.dni}
-                    onChange={handleChange}
-                    inputMode="numeric"
-                    maxLength={8}
-                    pattern="[0-9]{8}"
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                  />
-                  {errors.dni && <p className="mt-1 text-xs text-red-600">{errors.dni}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Teléfono</label>
-                  <input
-                    name="telefono"
-                    type="text"
-                    value={form.telefono}
-                    onChange={handleChange}
-                    inputMode="numeric"
-                    maxLength={9}
-                    pattern="[0-9]{9}"
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                  />
-                  {errors.telefono && <p className="mt-1 text-xs text-red-600">{errors.telefono}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-xs text-gray-500 uppercase tracking-wide mb-1">Correo</label>
-                  <input
-                    name="correo"
-                    type="email"
-                    value={form.correo}
-                    onChange={handleChange}
-                    maxLength={150}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                  />
-                  {errors.correo && <p className="mt-1 text-xs text-red-600">{errors.correo}</p>}
-                </div>
-
-                <div>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      name="activo"
-                      type="checkbox"
-                      checked={form.activo}
-                      onChange={handleChange}
-                      className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                    />
-                    <span className="text-sm text-gray-700">Activo</span>
-                  </label>
-                </div>
-
-                <div className="flex justify-end gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={closeModal}
-                    className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50 transition-colors"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
-                  >
-                    {saving ? "Guardando..." : editingId ? "Actualizar" : "Crear"}
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {showConfirmCreate && pendingSubmitData && (
-          <motion.div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setShowConfirmCreate(false);
-            }}
-          >
-            <motion.div
-              className="bg-white rounded-xl shadow-xl w-full max-w-md p-6"
-              initial={{ opacity: 0, scale: 0.95, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              transition={{ duration: 0.18 }}
-            >
-              <h2 className="text-lg font-semibold text-gray-800 mb-4">Confirmar creación de propietario</h2>
-              <div className="bg-gray-50 rounded-lg p-4 mb-6 text-sm space-y-2 max-h-64 overflow-y-auto">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Nombre:</span>
-                  <span className="font-medium text-gray-800">{pendingSubmitData.nombre}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">DNI:</span>
-                  <span className="font-medium text-gray-800">{pendingSubmitData.dni || "—"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Teléfono:</span>
-                  <span className="font-medium text-gray-800">{pendingSubmitData.telefono || "—"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Correo:</span>
-                  <span className="font-medium text-gray-800 truncate">{pendingSubmitData.correo || "—"}</span>
-                </div>
-                <div className="flex justify-between pt-2 border-t border-gray-200">
-                  <span className="text-gray-600">Estado:</span>
-                  <span className={`font-medium ${pendingSubmitData.activo ? "text-green-600" : "text-red-600"}`}>
-                    {pendingSubmitData.activo ? "Activo" : "Inactivo"}
-                  </span>
-                </div>
-              </div>
-              <p className="text-sm text-gray-500 mb-6">¿Confirmas que todos los datos son correctos?</p>
-              <div className="flex justify-end gap-3">
-                <button
-                  onClick={() => setShowConfirmCreate(false)}
-                  className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50 transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={confirmSubmit}
-                  disabled={saving}
-                  className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
-                >
-                  {saving ? "Guardando..." : "Confirmar"}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {confirmId && (
-          <motion.div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setConfirmId(null);
-            }}
-          >
-            <div className="absolute inset-0 bg-black/40" />
-            <motion.div
-              className="relative bg-white rounded-lg shadow-lg w-full max-w-sm p-6 z-10"
-              initial={{ opacity: 0, scale: 0.95, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              transition={{ duration: 0.18 }}
-            >
-              <h3 className="text-base font-semibold text-gray-800 mb-2">Eliminar propietario</h3>
-              <p className="text-sm text-gray-600 mb-4">
-                ¿Estás seguro de que deseas eliminar este propietario? Esta acción no se puede deshacer.
-              </p>
-              <div className="flex justify-end gap-3">
-                <button
-                  onClick={() => setConfirmId(null)}
-                  className="px-4 py-2 text-sm rounded-lg border text-gray-600 hover:bg-gray-50 transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleDelete}
-                  disabled={deleting}
-                  className="px-4 py-2 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
-                >
-                  {deleting ? "Eliminando..." : "Eliminar"}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <DeleteConfirmPropietarioModal
+        isOpen={!!confirmId}
+        deleting={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmId(null)}
+      />
     </div>
   );
 }
