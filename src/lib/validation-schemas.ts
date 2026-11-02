@@ -85,8 +85,8 @@ export const PagoSchema = z
 		monto_esperado: z.number().min(0, "Monto no válido"),
 		metodo: z.string().optional(),
 		estado_id: z.number().optional(),
-		tipo_pago_id: z.number().optional().nullable(),
-		notas: z.string().max(BR.pago.notas.max).optional(),
+		tipo_pago_id: z.number().min(1, "Tipo de pago requerido"),
+		notas: z.string().min(1, "Notas requeridas").max(BR.pago.notas.max),
 		contrato_id: z.number().optional(),
 	})
 	.strict();
@@ -99,7 +99,7 @@ export const formatFileSize = (bytes: number): string => {
 	const units = ["B", "KB", "MB", "GB"];
 	const i = Math.floor(Math.log(bytes) / Math.log(1024));
 	const v = bytes / Math.pow(1024, i);
-	return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+	return parseFloat((v).toFixed(i === 0 ? 0 : 1)) + " " + units[i];
 };
 
 export function validateFileUpload(file: File | undefined | null, allowedMimes: string[], maxSize: number) {

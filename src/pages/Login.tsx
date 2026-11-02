@@ -63,7 +63,7 @@ export default function Login() {
 
             <div className="mb-6">
               <label className="block text-gray-700 font-medium mb-3">
-                Correo Electrónico
+                Email
               </label>
               <input
                 type="email"

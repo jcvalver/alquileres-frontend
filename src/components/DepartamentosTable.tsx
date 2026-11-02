@@ -90,7 +90,7 @@ export function DepartamentosTable({ departamentos, loading, writeEnabled, onEdi
           <thead className="bg-slate-100 text-slate-600 uppercase text-xs border-b border-slate-200">
             <tr>
               <th className="px-4 py-3 text-center w-10">#</th>
-              <th className="px-4 py-3 text-left">Nombre</th>
+              <th className="px-4 py-3 text-left">Nombre (Alias)</th>
               <th className="px-4 py-3 text-left">Descripción</th>
               <th className="px-4 py-3 text-left">Dirección</th>
               <th className="px-4 py-3 text-right">Precio/mes</th>

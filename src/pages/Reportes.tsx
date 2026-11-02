@@ -108,8 +108,8 @@ export default function Reportes() {
     };
   }, [year, month]);
 
-  const totalEsperado = pagos.reduce((s, p) => s + p.monto_esperado, 0);
-  const totalCobrado = pagos.reduce((s, p) => s + p.monto_pagado, 0);
+  const totalEsperado = pagos.reduce((s, p) => s + (Number(p.monto_esperado) || 0), 0);
+  const totalCobrado = pagos.reduce((s, p) => s + (Number(p.monto_pagado) || 0), 0);
   const totalPendiente = totalEsperado - totalCobrado;
   const porcentaje = totalEsperado > 0 ? Math.round((totalCobrado / totalEsperado) * 100) : 0;
 
@@ -118,8 +118,8 @@ export default function Reportes() {
     pagos.reduce((acc: Record<string, { nombre: string; esperado: number; cobrado: number }>, p) => {
       const tipo = p.tipos_pago?.nombre ?? "Sin tipo";
       if (!acc[tipo]) acc[tipo] = { nombre: tipo, esperado: 0, cobrado: 0 };
-      acc[tipo].esperado += p.monto_esperado;
-      acc[tipo].cobrado += p.monto_pagado;
+      acc[tipo].esperado += Number(p.monto_esperado) || 0;
+      acc[tipo].cobrado += Number(p.monto_pagado) || 0;
       return acc;
     }, {})
   );
@@ -351,7 +351,7 @@ export default function Reportes() {
                       {p.contrato?.inquilino ? `${p.contrato.inquilino.nombre} ${p.contrato.inquilino.apellido}` : "—"}
                     </td>
                     <td className="px-4 py-2 text-gray-500">{formatPeriodo(p.periodo)}</td>
-                    <td className="px-4 py-2 text-right font-semibold text-red-600">{formatMoney(p.monto_esperado - p.monto_pagado)}</td>
+                    <td className="px-4 py-2 text-right font-semibold text-red-600">{formatMoney((Number(p.monto_esperado) || 0) - (Number(p.monto_pagado) || 0))}</td>
                     <td className="px-4 py-2 text-center">
                       {p.estado && (
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${estadoBadgeClass(p.estado.nombre)}`}>

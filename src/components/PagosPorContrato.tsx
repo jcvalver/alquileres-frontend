@@ -18,6 +18,7 @@ import { getErrorMessage } from "../lib/errors";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { es } from "date-fns/locale";
+import { toZonedTime } from "date-fns-tz";
 
 interface EstadoPago {
   id: number;
@@ -421,13 +422,25 @@ export default function PagosPorContrato() {
 
     let iso = raw.trim();
 
-    // Si viene un timestamp con hora (ej: 2025-11-01T00:00:00.000Z), quedarnos solo con la parte fecha
-    if (iso.includes("T")) iso = iso.split("T")[0];
-
     // Si es timestamp numérico (ms desde epoch)
     if (/^\d+$/.test(iso)) {
       const ts = Number(iso);
       if (!Number.isNaN(ts)) return new Date(ts);
+    }
+
+    // Si viene ISO datetime con zona (ej: 2026-10-01T00:00:00.000Z)
+    // Convertir UTC → Zona Perú
+    if (iso.includes("T")) {
+      try {
+        const utcDate = new Date(iso);
+        if (!isNaN(utcDate.getTime())) {
+          const limaDate = toZonedTime(utcDate, 'America/Lima');
+          return limaDate;
+        }
+      } catch (e) {
+        // Continuar con fallback
+      }
+      iso = iso.split("T")[0];
     }
 
     const parts = iso.split("-").map((p) => Number(p));
@@ -467,13 +480,13 @@ export default function PagosPorContrato() {
     return `${dd}/${mm}/${yyyy}`;
   };
 
-  // Formatea periodo como "Mon. YYYY" (tres letras del mes en CamelCase + punto), e.g. "Feb. 2025"
+  // Formatea periodo como "OCT. 2026" (en español), usando zona de Perú
   const formatPeriodoShort = (raw?: string | null) => {
     if (!raw) return "-";
     const d = parseISOToLocalDate(raw);
     if (!d) return String(raw).slice(0, 7) || "-";
-    // Obtener abreviatura de mes en inglés (p. ej. "Feb") y normalizar a CamelCase
-    const short = new Intl.DateTimeFormat('en', { month: 'short' }).format(d);
+    // Obtener abreviatura de mes en español (p. ej. "oct")
+    const short = new Intl.DateTimeFormat('es-PE', { month: 'short' }).format(d);
     const cap = short.charAt(0).toUpperCase() + short.slice(1).toLowerCase();
     return `${cap}. ${d.getFullYear()}`;
   };

@@ -52,19 +52,22 @@ export function useInquilinosForm(userRole: string) {
   const validateForm = useCallback(() => {
     const nextErrors: FormErrors = {};
     const emailValue = String(form.correo || "").trim();
+    const telefonoValue = String(form.telefono || "").trim();
+    const direccionValue = String(form.direccion || "").trim();
 
     if (!form.nombre.trim()) nextErrors.nombre = "El nombre es obligatorio";
     else if (form.nombre.trim().length > 50) nextErrors.nombre = "Máximo 50 caracteres";
 
-    if (form.apellido && form.apellido.trim().length > 50) nextErrors.apellido = "Máximo 50 caracteres";
-
     if (!/^[0-9]{8}$/.test(form.dni)) nextErrors.dni = "El DNI debe tener exactamente 8 dígitos";
 
-    if (form.telefono && !/^[0-9]{9}$/.test(form.telefono)) nextErrors.telefono = "El teléfono debe tener exactamente 9 dígitos";
+    if (!telefonoValue) nextErrors.telefono = "El teléfono es obligatorio";
+    else if (!/^[0-9]{9}$/.test(telefonoValue)) nextErrors.telefono = "El teléfono debe tener exactamente 9 dígitos";
 
-    if (emailValue && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)) nextErrors.correo = "El correo no tiene un formato válido";
+    if (!emailValue) nextErrors.correo = "El correo es obligatorio";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)) nextErrors.correo = "El correo no tiene un formato válido";
 
-    if (form.direccion && form.direccion.trim().length > 100) nextErrors.direccion = "Máximo 100 caracteres";
+    if (!direccionValue) nextErrors.direccion = "La dirección es obligatoria";
+    else if (direccionValue.length > 100) nextErrors.direccion = "Máximo 100 caracteres";
 
     if (userRole === "admin" && !form.propietario_id) {
       nextErrors.propietario_id = "Debes seleccionar un propietario";
@@ -119,7 +122,7 @@ export function useInquilinosForm(userRole: string) {
   const openEdit = useCallback((inquilino: Inquilino) => {
     setForm({
       nombre: inquilino.nombre || "",
-      apellido: inquilino.apellido || "",
+      apellido: "",
       dni: inquilino.dni || "",
       telefono: inquilino.telefono || "",
       correo: inquilino.correo || "",
@@ -163,7 +166,7 @@ export function useInquilinosForm(userRole: string) {
 
       const payload: any = {
         nombre: form.nombre,
-        apellido: form.apellido,
+        apellido: null,
         dni: form.dni,
         telefono: form.telefono,
         correo: form.correo,

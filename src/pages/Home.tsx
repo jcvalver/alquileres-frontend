@@ -132,7 +132,7 @@ export default function Home() {
 
       {/* ── Pie ── */}
       <p className="text-xs sm:text-sm text-gray-400 text-center pt-4">
-        Ante cualquier duda consultá con el administrador del sistema.
+        Ante cualquier duda, consulta con el administrador del sistema.
       </p>
     </div>
   );

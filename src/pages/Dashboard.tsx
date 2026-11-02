@@ -234,7 +234,7 @@ export default function Dashboard() {
                     </div>
                     <div className="text-right">
                       <p className="text-red-600 font-semibold">
-                        {formatMoney(p.monto_esperado - p.monto_pagado)}
+                        {formatMoney((Number(p.monto_esperado) || 0) - (Number(p.monto_pagado) || 0))}
                       </p>
                       <p className="text-xs text-gray-400 capitalize">{p.estado}</p>
                     </div>

@@ -18,7 +18,7 @@ const EMPTY_FORM = {
   nombre: "",
   direccion: "",
   descripcion: "",
-  precio_mensual: undefined as number | undefined,
+  precio_mensual: "",
   propietario_id: "",
   estado: "disponible",
 };
@@ -54,9 +54,10 @@ export function useDepartamentosForm(userRole: string) {
     if (!form.direccion.trim()) nextErrors.direccion = "La dirección es obligatoria";
     else if (form.direccion.trim().length > 100) nextErrors.direccion = "Máximo 100 caracteres";
 
-    if (form.descripcion && form.descripcion.trim().length > 200) nextErrors.descripcion = "Máximo 200 caracteres";
+    if (!form.descripcion.trim()) nextErrors.descripcion = "La descripción es obligatoria";
+    else if (form.descripcion.trim().length > 200) nextErrors.descripcion = "Máximo 200 caracteres";
 
-    if (!form.precio_mensual || form.precio_mensual <= 0) nextErrors.precio_mensual = "El precio debe ser mayor a 0";
+    if (!form.precio_mensual || Number(form.precio_mensual) <= 0) nextErrors.precio_mensual = "El precio debe ser mayor a 0";
 
     if (userRole === "admin" && !form.propietario_id) {
       nextErrors.propietario_id = "Debes seleccionar un propietario";
@@ -72,8 +73,24 @@ export function useDepartamentosForm(userRole: string) {
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
       const { name, value, type } = e.target as any;
-      const normalizedValue =
-        name === "precio_mensual" ? (value ? Number(value) : undefined) : type === "checkbox" ? (e.target as HTMLInputElement).checked : value;
+      let normalizedValue: any =
+        name === "precio_mensual" ? (value ? String(value) : "") : type === "checkbox" ? (e.target as HTMLInputElement).checked : value;
+
+      // Validar y formatear precio_mensual (solo dígitos y punto, max 2 decimales)
+      if (name === "precio_mensual") {
+        let validValue = value;
+        if (value !== "") {
+          validValue = value.replace(/[^0-9.]/g, "");
+          const parts = validValue.split(".");
+          if (parts.length > 2) {
+            validValue = parts[0] + "." + parts.slice(1).join("");
+          }
+          if (parts[1]?.length > 2) {
+            validValue = parts[0] + "." + parts[1].slice(0, 2);
+          }
+        }
+        normalizedValue = validValue;
+      }
 
       setForm((prev) => ({ ...prev, [name]: normalizedValue }));
 
@@ -103,7 +120,7 @@ export function useDepartamentosForm(userRole: string) {
       nombre: dep.nombre,
       direccion: dep.direccion,
       descripcion: dep.descripcion,
-      precio_mensual: dep.precio_mensual,
+      precio_mensual: String(dep.precio_mensual) ?? "",
       propietario_id: dep.propietario_id || "",
       estado: dep.estados_departamento?.nombre || dep.estado || "disponible",
     });
@@ -139,7 +156,7 @@ export function useDepartamentosForm(userRole: string) {
         nombre: form.nombre,
         direccion: form.direccion,
         descripcion: form.descripcion,
-        precio_mensual: form.precio_mensual,
+        precio_mensual: Number(form.precio_mensual),
         estado: form.estado || "disponible",
       };
 

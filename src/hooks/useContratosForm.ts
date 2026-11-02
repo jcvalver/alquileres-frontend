@@ -117,6 +117,37 @@ export function useContratosForm(departamentos: DepartamentoOption[], inquilinos
           }
         }
         
+        // Validar y formatear monto_mensual (solo dígitos y punto, max 2 decimales)
+        if (name === "monto_mensual") {
+          let validValue = value;
+          if (value !== "") {
+            validValue = value.replace(/[^0-9.]/g, "");
+            const parts = validValue.split(".");
+            if (parts.length > 2) {
+              validValue = parts[0] + "." + parts.slice(1).join("");
+            }
+            if (parts[1]?.length > 2) {
+              validValue = parts[0] + "." + parts[1].slice(0, 2);
+            }
+          }
+          updated.monto_mensual = validValue;
+        }
+        
+        // Validar y formatear dia_vencimiento (solo dígitos, max 31)
+        if (name === "dia_vencimiento") {
+          let validValue = value;
+          if (value !== "") {
+            // Solo dígitos
+            validValue = value.replace(/[^0-9]/g, "");
+            // Limitar a 31 máximo
+            const num = Number(validValue);
+            if (num > 31) {
+              validValue = "31";
+            }
+          }
+          updated.dia_vencimiento = validValue;
+        }
+        
         return updated;
       });
       
