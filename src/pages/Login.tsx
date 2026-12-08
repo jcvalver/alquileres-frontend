@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Footer from "../components/Footer";
+import { Spinner } from "../components/ui/spinner";
 import { useAuth } from "../contexts/AuthProvider";
 import { getErrorMessage } from "../lib/errors";
 
@@ -8,12 +9,14 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
   const { setAuth } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setIsLoading(true);
 
     try {
       const { apiFetch } = await import("../lib/api");
@@ -25,6 +28,7 @@ export default function Login() {
       if (!res.ok) {
         const payload = await res.json().catch(() => null);
         setError(getErrorMessage(payload, "Error al iniciar sesión"));
+        setIsLoading(false);
         return;
       }
 
@@ -34,6 +38,7 @@ export default function Login() {
       navigate("/");
     } catch (err) {
       setError(getErrorMessage(err, "Error de conexión con el servidor"));
+      setIsLoading(false);
     }
   };
 
@@ -91,9 +96,17 @@ export default function Login() {
 
             <button
               type="submit"
-              className="w-full bg-primary hover:bg-primary-dark text-white font-semibold py-4 rounded-lg transition duration-200 shadow-md hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-primary/30"
+              disabled={isLoading}
+              className="w-full bg-primary hover:bg-primary-dark text-white font-semibold py-4 rounded-lg transition duration-200 shadow-md hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:bg-primary flex items-center justify-center gap-2"
             >
-              Entrar
+              {isLoading ? (
+                <>
+                  <Spinner size="sm" variant="white" />
+                  <span>Iniciando sesión...</span>
+                </>
+              ) : (
+                "Entrar"
+              )}
             </button>
 
             {/* Footer dentro del formulario en mobile */}
